@@ -18,7 +18,8 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Inspect OAI-PMH Identify, ListMetadataFormats, and ListRecords behavior (GetRecord/ListSets remain to be checked).
 - [x] Determine supported metadata format (oai_dc) and datestamp granularity (YYYY-MM-DD).
 - [x] Implement Atom parsing and latest-page harvesting with archive checkpointing.
-- [x] Implement OAI-PMH ListRecords parsing and resumption-token support; retry/backoff remains to be added.
+- [x] Implement OAI-PMH ListRecords parsing and resumption-token support.
+- [x] Add transient-error retry/backoff for upstream feed requests.
 - [x] Normalize records and deduplicate/upsert by canonical URL.
 - [x] Add content hashing and update detection.
 - [x] Record harvest runs and failures.
