@@ -40,7 +40,7 @@ This route is **staging-only**. It returns 404 outside the staging deployment an
 - Cloudflare Worker secret `HARVEST_TRIGGER_TOKEN`
 - Request header `Authorization: Bearer <token>`
 
-The handler rejects non-POST methods, unauthorized requests, and concurrent harvests. It runs Atom ingestion followed by OAI-PMH ingestion and returns the source results. The trigger is synchronous; keep the caller open until the response completes.
+The handler rejects non-POST methods, unauthorized requests, and concurrent harvests. It runs Atom ingestion followed by OAI-PMH ingestion and returns the source results. The trigger returns HTTP 202 Accepted immediately and runs in the background using the Worker execution context. Monitor progress through the MCP `get_harvest_status` tool.
 
 To configure the secret, open the Cloudflare dashboard for the `indrastra-mcp-staging` Worker, go to **Settings → Variables and Secrets**, add `HARVEST_TRIGGER_TOKEN` as a secret, and deploy/redeploy the Worker after setting it. Use a long random value and store it securely. Never commit the token.
 
