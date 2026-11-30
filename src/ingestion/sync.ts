@@ -131,7 +131,7 @@ async function fetchXml(url: string, source: "atom" | "oai-pmh"): Promise<string
       return text;
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
-      if (attempt === 2) break;
+      if (lastError.message.startsWith("Feed HTTP") || attempt === 2) break;
       await new Promise((resolve) => setTimeout(resolve, 500 * (2 ** attempt) + Math.floor(Math.random() * 250)));
     }
   }
