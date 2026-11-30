@@ -174,7 +174,7 @@ export function registerTools(server: McpServer, env: Env): void {
       };
     },
   );
-}
+
 
   server.registerTool(
     "get_harvest_status",
@@ -199,3 +199,5 @@ export function registerTools(server: McpServer, env: Env): void {
       };
     },
   );
+
+}
