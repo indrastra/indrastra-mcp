@@ -48,7 +48,7 @@ OAI-PMH endpoint ───────┘                           │
 - Cloudflare D1: normalized article metadata and searchable content, subject to size/performance validation.
 - Cloudflare Cron Triggers: scheduled harvesting.
 - Cloudflare R2: optional storage for large article bodies or archived source payloads if D1 is not appropriate.
-- Search: begin with indexed keyword search; assess semantic/vector retrieval only after corpus size and query quality are measured.
+- Search: Cloudflare D1 FTS5 full-text indexing with triggers and BM25 ranking is the initial search implementation. Assess semantic/vector retrieval only after corpus size and query quality are measured.
 
 These are proposed components, not yet deployed resources.
 
@@ -109,3 +109,11 @@ Use local development and a staging Worker before production. Production endpoin
 - IndraStra ID: persistent identifiers and resolution. MCP may expose ARK metadata later but does not depend on the ARK rebuild.
 - IndraStra MCP: discovery, search, and retrieval for external AI clients.
 - IndraStra AI: potential conversational interface for readers, using the same knowledge/retrieval layer in a later phase.
+
+
+## Full-text search
+
+- `articles_fts` is an FTS5 external-content virtual table backed by `articles`.
+- Insert, update, and delete triggers keep the search index synchronized.
+- `search_indrastra` uses sanitized token queries, OR matching, and BM25 weighting (title > abstract > article body > categories).
+- The FTS5 migration has been applied to the provisioned D1 database and its insert/search/delete behavior was tested with a temporary record that was removed afterward.
