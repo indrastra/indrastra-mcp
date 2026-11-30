@@ -14,7 +14,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 
 ## Phase 1 — Source inspection and feed ingestion
 
-- [x] Inspect the live Atom feed response and pagination.
+- [x] Inspect live Atom feed response and pagination.
 - [x] Inspect OAI-PMH Identify, ListMetadataFormats, and ListRecords behavior (GetRecord/ListSets remain to be checked).
 - [x] Determine supported metadata format (oai_dc) and datestamp granularity (YYYY-MM-DD).
 - [x] Implement Atom parsing and latest-page harvesting with archive checkpointing.
@@ -24,20 +24,13 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Add content hashing and update detection.
 - [x] Record harvest runs and failures.
 
-Acceptance criteria:
-- A repeat harvest does not create duplicate records.
-- Updated source records are detected.
-- Missing source fields remain null rather than being invented.
-- Pagination/resumption-token handling is tested.
-- Feed/network failures do not corrupt previously stored records.
-
 ## Phase 2 — Database
 
 - [x] Finalize initial D1 schema from observed Atom and OAI-PMH fields.
-- [x] Add initial migration and indexes (migration applied to the Cloudflare D1 database).
+- [x] Add initial migration and indexes.
 - [x] Store Atom archive checkpoints and per-source harvest status.
-- [ ] Test transactions and idempotent upserts.
-- [x] Keep full article content in D1 for initial release; live feed article sizes were inspected.
+- [x] Keep full article content in D1 for initial release.
+- [ ] Test transactions and idempotent upserts through repeated scheduled harvests.
 
 ## Phase 3 — Search and retrieval
 
@@ -46,85 +39,71 @@ Acceptance criteria:
 - [x] Implement latest-publications query.
 - [ ] Implement dedicated topic/category search.
 - [ ] Implement related-article retrieval.
-- [x] Return canonical URL and available metadata in every applicable result.
+- [x] Return canonical URL and available metadata in applicable results.
 - [ ] Test empty, partial, ambiguous, and large result sets.
 
 ## Phase 4 — MCP tools and protocol testing
 
-- [ ] Implement the read-only MCP tool surface.
-- [ ] Validate tool input schemas and bounded outputs.
-- [ ] Test initialization, tool discovery, invocation, errors, and transport behavior.
-- [ ] Test using MCP Inspector and at least one independent MCP client.
-- [ ] Test source traceability and hallucination-resistant empty-result behavior.
+- [x] Implement initial read-only MCP tool surface.
+- [x] Implement server status, search, article retrieval, latest articles, and harvest status tools.
+- [ ] Validate initialization, tool discovery, invocation, errors, and transport behavior using MCP Inspector and at least one independent MCP client.
+- [ ] Test source traceability and empty-result behavior.
 
 ## Phase 5 — Staging and production
 
 - [x] Configure isolated Cloudflare Worker and D1 staging resources.
-- [ ] Configure secrets through Cloudflare, never source control.
-- [x] Configure scheduled feed harvesting (staging every 6 hours; production every 3 hours).
+- [x] Configure staging secrets through Cloudflare.
+- [x] Configure staging scheduled feed harvesting every six hours; production is configured separately every three hours.
+- [x] Deploy staging Worker and verify root endpoint.
+- [x] Complete first manual staging harvest.
+- [x] Verify initial article records and FTS index counts.
+- [ ] Verify first automatic scheduled harvest and repeat-harvest idempotency.
+- [ ] Complete staging MCP protocol acceptance tests.
 - [ ] Add observability and rate limiting.
-- [ ] Deploy staging and complete acceptance tests (manual GitHub Actions deployment workflow prepared; credentials still required).
 - [ ] Configure production custom domain `mcp.indrastra.com`.
 - [ ] Deploy production and publish a versioned release.
+
+## Live source observations (2026-11-30)
+
+- Blogger Atom reported approximately 5,216 posts.
+- Atom page size 50 returned 50 entries and a next-page link.
+- OAI-PMH Identify reports protocol 2.0, earliest datestamp 2015-03-07, deletedRecord=no, granularity YYYY-MM-DD.
+- ListMetadataFormats reports `oai_dc` only.
+- The inspected ListRecords response contained 59 records and no resumption token.
+
+## Current verified implementation and deployment progress
+
+- [x] Production and staging D1 databases provisioned in APAC.
+- [x] Initial schema and FTS5 migration applied and verified in staging.
+- [x] Atom/OAI-PMH parsers, normalization, batch upserts, checkpoints, retries, and harvest-run tracking implemented.
+- [x] FTS5 virtual table and maintenance triggers; 450 initial records verified indexed in staging.
+- [x] MCP retrieval tool surface implemented.
+- [x] Staging Worker deployed and responding.
+- [x] Staging manual trigger authenticated and accepted.
+- [x] First staging Atom harvest: 450 seen and added, 0 updated.
+- [x] First staging OAI-PMH harvest: 59 seen, 0 added, 0 updated.
+- [x] Staging D1 article count: 450.
+- [x] Staging FTS5 count: 450; MATCH query verified.
+- [x] Atom checkpoint recorded at start-index 451, page size 50.
+- [x] Six-hour staging Cron verified directly from Cloudflare.
+- [ ] First automatic scheduled harvest and idempotency verification.
+- [ ] External MCP-client protocol and tool acceptance tests.
+- [ ] Production deployment and release gates.
+
+## CI validation
+
+- [x] GitHub Actions dependency installation.
+- [x] Wrangler type generation.
+- [x] TypeScript type-checking.
+- [x] Vitest parser/schema tests.
 
 ## Later enhancements
 
 - Optional ARK identifier and resolver URL integration after the IndraStra ID resolver API is stable.
 - Semantic/vector search after baseline keyword retrieval is measured.
-- Compatibility matrix for ChatGPT, Claude, Gemini, coding assistants, and open-source clients, distinguishing confirmed direct connection from tested client-mediated use.
+- Compatibility matrix for AI clients, distinguishing confirmed direct connection from tested client-mediated use.
 - Shared retrieval API for a future IndraStra AI website chatbot.
 
 ## Release gates
 
-Do not call the service production-ready until feed synchronization, source attribution, protocol behavior, rate limiting, error handling, and staging tests have passed. Do not claim compatibility with a client until it has been tested through an actual supported connection path.
-
-
-## Live source observations (2026-11-30)
-
-- Blogger Atom reports approximately 5,216 posts in `openSearch:totalResults`.
-- Atom page size 50 was verified to return 50 entries and a next-page link. Larger page sizes can produce large XML responses; use 50 as the archive page size.
-- OAI-PMH `Identify` reports protocol 2.0, earliest datestamp 2015-03-07, deletedRecord=no, granularity YYYY-MM-DD.
-- `ListMetadataFormats` reports `oai_dc` only.
-- `ListRecords&metadataPrefix=oai_dc` currently returned 59 records and no resumption token in the inspected response. Dublin Core descriptions contain full-text-like article content; the Atom feed is the preferred source for richer HTML article content.
-
-## Current implementation progress
-
-- [x] Cloudflare D1 database `indrastra-mcp-db` created in APAC.
-- [x] Initial schema applied and verified.
-- [x] Atom/OAI-PMH parser modules committed.
-- [x] Batch upsert implementation committed.
-- [x] Atom archive backfill checkpointing implemented.
-- [x] Scheduled harvesting configured every 3 hours, with newest Atom page plus up to 8 archive pages per run.
-- [x] Install dependencies, type-check, and run parser/schema tests in GitHub Actions CI.
-- [ ] Deploy Worker and execute first real harvest.
-
-
-## CI validation
-
-- [x] GitHub Actions dependency installation completed.
-- [x] `wrangler types` completed.
-- [x] TypeScript `tsc --noEmit` completed successfully.
-- [x] Vitest parser and schema tests completed successfully.
-- [ ] Runtime/Worker deployment validation remains pending.
-
-
-## Search implementation progress
-
-- [x] FTS5 virtual table and maintenance triggers added in migration `0002_articles_fts.sql`.
-- [x] Migration applied to the provisioned D1 database.
-- [x] Live insert → MATCH query → delete verification completed; test record was removed.
-- [x] MCP search tool now uses tokenized OR matching and BM25 ranking with title weighting.
-- [ ] Full corpus harvest and relevance tuning remain pending.
-
-
-## Staging preparation
-
-- [x] Created isolated staging D1 database `indrastra-mcp-staging-db` (APAC).
-- [x] Added Wrangler staging and production environments.
-- [x] Added manual GitHub Actions staging deployment workflow.
-- [x] Added staging migration step before Worker deployment.
-- [x] Added staging validation checklist and deployment documentation.
-- [ ] Configure GitHub staging environment secrets `CF_API_TOKEN` and `CF_ACCOUNT_ID`.
-- [ ] Run manual staging deployment workflow.
-- [ ] Verify Worker URL and MCP protocol.
-- [ ] Execute first harvest and validate database/index counts.
+Do not call the service production-ready until feed synchronization, source attribution, protocol behavior, rate limiting, error handling, scheduled reliability, and staging tests have passed. Do not claim client compatibility until tested through an actual supported connection path.
