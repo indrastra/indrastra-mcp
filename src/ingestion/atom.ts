@@ -1,4 +1,4 @@
-import { asArray, textValue, xmlParser } from "./xml";
+import { asArray, htmlToText, textValue, xmlParser } from "./xml";
 
 export type NormalizedArticle = {
   id: string;
@@ -21,6 +21,9 @@ export type NormalizedArticle = {
 type ParsedAtomPage = {
   articles: NormalizedArticle[];
   nextUrl: string | null;
+  totalResults: number | null;
+  startIndex: number | null;
+  itemsPerPage: number | null;
 };
 
 function linkHref(link: unknown, relation?: string): string | null {
@@ -32,6 +35,13 @@ function linkHref(link: unknown, relation?: string): string | null {
     }
   }
   return null;
+}
+
+function numberValue(value: unknown): number | null {
+  const text = textValue(value);
+  if (!text) return null;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : null;
 }
 
 export function parseAtomFeed(xml: string, harvestedAt = new Date().toISOString()): ParsedAtomPage {
@@ -49,6 +59,7 @@ export function parseAtomFeed(xml: string, harvestedAt = new Date().toISOString(
     const content = textValue(entry.content) ?? textValue(entry.summary);
     const published = textValue(entry.published);
     const updated = textValue(entry.updated);
+    const contentExcerpt = htmlToText(content).slice(0, 1200);
     const categories = asArray<Record<string, unknown>>(entry.category as Record<string, unknown> | Record<string, unknown>[])
       .map((category) => textValue(category["@_term"]))
       .filter((term): term is string => Boolean(term));
@@ -62,7 +73,7 @@ export function parseAtomFeed(xml: string, harvestedAt = new Date().toISOString(
       author: textValue(authorObject.name),
       publication_date: published ?? updated,
       updated_date: updated,
-      abstract: textValue(entry.summary),
+      abstract: textValue(entry.summary) ?? contentExcerpt,
       content,
       url,
       categories,
@@ -76,5 +87,8 @@ export function parseAtomFeed(xml: string, harvestedAt = new Date().toISOString(
   return {
     articles,
     nextUrl: linkHref(feed.link, "next"),
+    totalResults: numberValue(feed["openSearch:totalResults"]),
+    startIndex: numberValue(feed["openSearch:startIndex"]),
+    itemsPerPage: numberValue(feed["openSearch:itemsPerPage"]),
   };
 }
