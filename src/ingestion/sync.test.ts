@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { parseAtomFeed } from "./atom";
+import { parseOaiPmh } from "./oai-pmh";
+
+describe("Atom parser", () => {
+  it("normalizes entry metadata and next-page link", () => {
+    const xml = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><link rel="next" href="https://example.com/page2"/><entry><id>tag:test:1</id><title>Test article</title><published>2026-11-01</published><updated>2026-11-02</updated><author><name>Author A</name></author><link rel="alternate" href="https://example.com/article"/><category term="Energy"/></entry></feed>`;
+    const result = parseAtomFeed(xml);
+    expect(result.articles).toHaveLength(1);
+    expect(result.articles[0].title).toBe("Test article");
+    expect(result.articles[0].url).toBe("https://example.com/article");
+    expect(result.articles[0].categories).toContain("Energy");
+    expect(result.nextUrl).toBe("https://example.com/page2");
+  });
+});
+
+describe("OAI-PMH parser", () => {
+  it("normalizes Dublin Core metadata and resumption token", () => {
+    const xml = `<?xml version="1.0"?><OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><ListRecords><record><header><identifier>oai:test:1</identifier><datestamp>2026-11-02</datestamp><setSpec>Energy</setSpec></header><metadata><oai_dc:dc xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Test article</dc:title><dc:creator>Author A</dc:creator><dc:date>2026-11-02</dc:date><dc:identifier>https://example.com/article</dc:identifier><dc:description>Abstract text</dc:description></oai_dc:dc></metadata></record><resumptionToken>next</resumptionToken></ListRecords></OAI-PMH>`;
+    const result = parseOaiPmh(xml);
+    expect(result.articles).toHaveLength(1);
+    expect(result.articles[0].source_identifier).toBe("oai:test:1");
+    expect(result.articles[0].abstract).toBe("Abstract text");
+    expect(result.resumptionToken).toBe("next");
+  });
+
+  it("reports OAI-PMH errors without throwing", () => {
+    const result = parseOaiPmh(`<OAI-PMH><error code="badVerb">bad</error></OAI-PMH>`);
+    expect(result.error).toBe("badVerb");
+  });
+});
