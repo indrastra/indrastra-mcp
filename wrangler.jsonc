@@ -16,8 +16,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "indrastra-mcp-db",
-      "database_id": "ea268d6b-43bd-4d35-88ce-21d6a19eaef0",
+      "database_name": "indrastra-mcp-local-db",
+      "database_id": "local-indrastra-mcp-db",
       "migrations_dir": "migrations"
     }
   ],
