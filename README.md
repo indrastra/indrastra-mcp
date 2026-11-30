@@ -8,7 +8,7 @@ The project aims to expose publication search and retrieval tools with source UR
 
 ## Project status
 
-**Development: initial setup. Not yet deployed.**
+**Development: ingestion implementation underway. Worker not yet deployed; first harvest pending.**
 
 The repository is the source of truth for the project. Feed ingestion, database storage, search, MCP tool behavior, client compatibility, and production deployment remain subject to implementation and testing.
 
@@ -17,7 +17,7 @@ The repository is the source of truth for the project. Feed ingestion, database 
 - **Atom feed:** https://www.indrastra.com/feeds/posts/default?alt=atom
 - **OAI-PMH:** https://oai.indrastra.com/
 
-The ingestion layer will inspect these sources and normalize available article metadata. The exact fields and full-text availability will be determined from the live feed responses.
+Live source inspection was completed on November 30, 2026. Blogger Atom reports approximately 5,216 posts; a 50-entry page size was verified for safe archive harvesting. The OAI-PMH endpoint advertises only the `oai_dc` metadata format and its current `ListRecords` response returned 59 records without a resumption token. The Atom feed is the preferred source for richer HTML article content.
 
 ## Planned capabilities
 
@@ -53,7 +53,7 @@ MCP server (planned)
 AI assistants and agent clients
 ```
 
-Cloudflare Workers and D1 are the intended initial infrastructure. R2 and semantic search may be added only if measured requirements justify them.
+Cloudflare Workers and D1 are the initial infrastructure. The D1 database has been created in the APAC region and the initial schema has been applied. The Worker is configured for harvesting every three hours, with the latest Atom page plus up to eight archive pages per run. The first deployment and harvest are still pending. R2 and semantic search may be added only if measured requirements justify them.
 
 ## Relationship to IndraStra services
 
