@@ -25,6 +25,13 @@ jobs:
       - name: Type-check and tests
         run: npm run typecheck && npm test
 
+      - name: Apply staging D1 migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          command: d1 migrations apply indrastra-mcp-staging-db --env staging --remote
+
       - name: Deploy staging Worker
         uses: cloudflare/wrangler-action@v3
         with:
