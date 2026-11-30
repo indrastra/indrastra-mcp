@@ -33,7 +33,7 @@ async function upsertArticle(env: Env, article: NormalizedArticle): Promise<"add
       (id, source, source_identifier, title, author, publication_date, updated_date, abstract, content, url, categories_json, ark_identifier, source_datestamp, last_harvested, content_hash)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(url) DO UPDATE SET
-       source = excluded.source,
+       source = CASE WHEN articles.source = 'atom' THEN articles.source ELSE excluded.source END,
        source_identifier = COALESCE(excluded.source_identifier, articles.source_identifier),
        title = excluded.title,
        author = COALESCE(excluded.author, articles.author),
