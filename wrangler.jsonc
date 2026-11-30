@@ -8,7 +8,11 @@
     "MCP_SERVER_NAME": "IndraStra MCP",
     "MCP_SERVER_VERSION": "0.1.0",
     "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom",
-    "OAI_PMH_BASE_URL": "https://oai.indrastra.com/"
+    "OAI_PMH_BASE_URL": "https://oai.indrastra.com/",
+    "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom&max-results=100"
+  },
+  "triggers": {
+    "crons": ["0 */6 * * *"]
   },
   "d1_databases": [
     {
