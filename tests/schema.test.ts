@@ -18,3 +18,16 @@ describe("initial D1 schema", () => {
     expect(schema).toContain("ark_identifier TEXT");
   });
 });
+
+describe("FTS5 migration", () => {
+  const fts = readFileSync("migrations/0002_articles_fts.sql", "utf8");
+
+  it("creates the external-content search index and maintenance triggers", () => {
+    expect(fts).toContain("CREATE VIRTUAL TABLE IF NOT EXISTS articles_fts");
+    expect(fts).toContain("content='articles'");
+    expect(fts).toContain("articles_fts_insert");
+    expect(fts).toContain("articles_fts_update");
+    expect(fts).toContain("articles_fts_delete");
+    expect(fts).toContain("rebuild");
+  });
+});
