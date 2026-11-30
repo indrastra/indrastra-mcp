@@ -53,7 +53,7 @@ MCP server (planned)
 AI assistants and agent clients
 ```
 
-Cloudflare Workers and D1 are the initial infrastructure. The D1 database has been created in the APAC region and the initial schema has been applied. The Worker is configured for harvesting every three hours, with the latest Atom page plus up to eight archive pages per run. The first deployment and harvest are still pending. R2 and semantic search may be added only if measured requirements justify them.
+Cloudflare Workers and D1 are the initial infrastructure. The D1 database has been created in the APAC region and the initial schema has been applied. The Worker is configured for harvesting every three hours, with the latest Atom page plus up to eight archive pages per run. The first deployment and harvest are still pending. GitHub Actions currently passes dependency installation, Wrangler type generation, TypeScript type-checking, and the parser/schema tests. R2 and semantic search may be added only if measured requirements justify them.
 
 ## Relationship to IndraStra services
 
