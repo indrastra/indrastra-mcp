@@ -14,7 +14,9 @@
     "typecheck": "wrangler types && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "dev:scheduled": "wrangler dev --test-scheduled"
+    "dev:scheduled": "wrangler dev --test-scheduled",
+    "deploy:staging": "wrangler deploy --env staging",
+    "deploy:production": "wrangler deploy --env production"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
