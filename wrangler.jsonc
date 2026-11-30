@@ -1,9 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "indrastra-mcp",
+  "name": "indrastra-mcp-dev",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-30",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "vars": {
     "MCP_SERVER_NAME": "IndraStra MCP",
     "MCP_SERVER_VERSION": "0.1.0",
@@ -11,7 +13,9 @@
     "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom&max-results=50"
   },
   "triggers": {
-    "crons": ["0 */3 * * *"]
+    "crons": [
+      "0 */3 * * *"
+    ]
   },
   "d1_databases": [
     {
@@ -20,5 +24,51 @@
       "database_id": "ea268d6b-43bd-4d35-88ce-21d6a19eaef0",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "env": {
+    "staging": {
+      "name": "indrastra-mcp-staging",
+      "vars": {
+        "MCP_SERVER_NAME": "IndraStra MCP (Staging)",
+        "MCP_SERVER_VERSION": "0.1.0-staging",
+        "OAI_PMH_BASE_URL": "https://oai.indrastra.com/",
+        "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom&max-results=50"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "indrastra-mcp-staging-db",
+          "database_id": "11500645-de2f-43ea-8a52-08f384c13937",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "triggers": {
+        "crons": [
+          "0 */6 * * *"
+        ]
+      }
+    },
+    "production": {
+      "name": "indrastra-mcp",
+      "vars": {
+        "MCP_SERVER_NAME": "IndraStra MCP",
+        "MCP_SERVER_VERSION": "0.1.0",
+        "OAI_PMH_BASE_URL": "https://oai.indrastra.com/",
+        "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom&max-results=50"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "indrastra-mcp-db",
+          "database_id": "ea268d6b-43bd-4d35-88ce-21d6a19eaef0",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "triggers": {
+        "crons": [
+          "0 */3 * * *"
+        ]
+      }
+    }
+  }
 }
