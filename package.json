@@ -13,7 +13,8 @@
     "types": "wrangler types",
     "typecheck": "wrangler types && tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "dev:scheduled": "wrangler dev --test-scheduled"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
