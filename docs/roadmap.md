@@ -9,8 +9,8 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Create public GitHub repository.
 - [x] Add README and Node .gitignore through GitHub initialization.
 - [x] Add Cloudflare-specific local-state and secret exclusions.
-- [ ] Commit the initial application scaffold.
-- [ ] Confirm runtime/package versions and MCP SDK approach.
+- [x] Commit the initial application scaffold.
+- [x] Confirm runtime/package versions and MCP SDK approach.
 
 ## Phase 1 — Source inspection and feed ingestion
 
