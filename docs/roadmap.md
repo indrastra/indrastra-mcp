@@ -59,11 +59,11 @@ Acceptance criteria:
 
 ## Phase 5 — Staging and production
 
-- [ ] Configure Cloudflare Worker and D1 staging resources.
+- [x] Configure isolated Cloudflare Worker and D1 staging resources.
 - [ ] Configure secrets through Cloudflare, never source control.
-- [ ] Add scheduled feed harvesting.
+- [x] Configure scheduled feed harvesting (staging every 6 hours; production every 3 hours).
 - [ ] Add observability and rate limiting.
-- [ ] Deploy staging and complete acceptance tests.
+- [ ] Deploy staging and complete acceptance tests (manual GitHub Actions deployment workflow prepared; credentials still required).
 - [ ] Configure production custom domain `mcp.indrastra.com`.
 - [ ] Deploy production and publish a versioned release.
 
@@ -115,3 +115,16 @@ Do not call the service production-ready until feed synchronization, source attr
 - [x] Live insert → MATCH query → delete verification completed; test record was removed.
 - [x] MCP search tool now uses tokenized OR matching and BM25 ranking with title weighting.
 - [ ] Full corpus harvest and relevance tuning remain pending.
+
+
+## Staging preparation
+
+- [x] Created isolated staging D1 database `indrastra-mcp-staging-db` (APAC).
+- [x] Added Wrangler staging and production environments.
+- [x] Added manual GitHub Actions staging deployment workflow.
+- [x] Added staging migration step before Worker deployment.
+- [x] Added staging validation checklist and deployment documentation.
+- [ ] Configure GitHub staging environment secrets `CF_API_TOKEN` and `CF_ACCOUNT_ID`.
+- [ ] Run manual staging deployment workflow.
+- [ ] Verify Worker URL and MCP protocol.
+- [ ] Execute first harvest and validate database/index counts.
