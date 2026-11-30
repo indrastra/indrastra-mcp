@@ -94,5 +94,14 @@ Do not call the service production-ready until feed synchronization, source attr
 - [x] Batch upsert implementation committed.
 - [x] Atom archive backfill checkpointing implemented.
 - [x] Scheduled harvesting configured every 3 hours, with newest Atom page plus up to 8 archive pages per run.
-- [ ] Install dependencies, type-check, and run tests in CI.
+- [x] Install dependencies, type-check, and run parser/schema tests in GitHub Actions CI.
 - [ ] Deploy Worker and execute first real harvest.
+
+
+## CI validation
+
+- [x] GitHub Actions dependency installation completed.
+- [x] `wrangler types` completed.
+- [x] TypeScript `tsc --noEmit` completed successfully.
+- [x] Vitest parser and schema tests completed successfully.
+- [ ] Runtime/Worker deployment validation remains pending.
