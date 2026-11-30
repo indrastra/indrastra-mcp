@@ -41,12 +41,12 @@ Acceptance criteria:
 
 ## Phase 3 — Search and retrieval
 
-- [ ] Implement indexed keyword search.
-- [ ] Implement article lookup by URL and source identifier.
-- [ ] Implement latest-publications query.
-- [ ] Implement topic/category search.
+- [x] Implement FTS5 indexed full-text search with BM25 ranking.
+- [x] Implement article lookup by canonical URL and internal record identifier.
+- [x] Implement latest-publications query.
+- [ ] Implement dedicated topic/category search.
 - [ ] Implement related-article retrieval.
-- [ ] Return canonical URL and available metadata in every applicable result.
+- [x] Return canonical URL and available metadata in every applicable result.
 - [ ] Test empty, partial, ambiguous, and large result sets.
 
 ## Phase 4 — MCP tools and protocol testing
@@ -106,3 +106,12 @@ Do not call the service production-ready until feed synchronization, source attr
 - [x] TypeScript `tsc --noEmit` completed successfully.
 - [x] Vitest parser and schema tests completed successfully.
 - [ ] Runtime/Worker deployment validation remains pending.
+
+
+## Search implementation progress
+
+- [x] FTS5 virtual table and maintenance triggers added in migration `0002_articles_fts.sql`.
+- [x] Migration applied to the provisioned D1 database.
+- [x] Live insert → MATCH query → delete verification completed; test record was removed.
+- [x] MCP search tool now uses tokenized OR matching and BM25 ranking with title weighting.
+- [ ] Full corpus harvest and relevance tuning remain pending.
