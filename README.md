@@ -4,56 +4,70 @@
 
 IndraStra MCP is a Model Context Protocol (MCP) server designed to provide AI assistants, agent platforms, and applications with structured discovery and retrieval access to IndraStra publications.
 
-The project aims to expose publication search and retrieval tools with source URLs and available bibliographic metadata, allowing connected AI clients to work with IndraStra's published knowledge.
+The project exposes publication search and retrieval tools with source URLs and available bibliographic metadata, allowing connected AI clients to work with IndraStra's published knowledge.
 
 ## Project status
 
-**Development: ingestion implementation underway. Worker not yet deployed; first harvest pending.**
+**Staging deployed; initial harvest completed successfully. Scheduled-harvest reliability and MCP-client acceptance testing are in progress.**
 
-The repository is the source of truth for the project. Feed ingestion, database storage, search, MCP tool behavior, client compatibility, and production deployment remain subject to implementation and testing.
+### Verified staging milestone (November 30, 2026)
+
+- Staging Worker deployed and responding: https://indrastra-mcp-staging.indrastra1.workers.dev/
+- MCP endpoint: https://indrastra-mcp-staging.indrastra1.workers.dev/mcp
+- Dedicated staging D1 database: `indrastra-mcp-staging-db`
+- Manual staging harvest trigger authenticated and accepted.
+- Atom harvest completed successfully: 450 records seen and added.
+- OAI-PMH harvest completed successfully: 59 records seen, 0 added/updated.
+- Staging article table contains 450 records.
+- FTS5 index contains 450 indexed records and a live MATCH query returned results.
+- Atom checkpoint advanced to start-index 451 (page size 50).
+- No errors were recorded in the initial source harvest runs.
+- Staging Cron is configured as `0 */6 * * *` (every six hours). The first automatic scheduled execution remains to be verified.
+- Production resources remain isolated and untouched by staging validation.
+
+The next acceptance milestone is to verify the next scheduled run, checkpoint advancement, repeat-harvest idempotency, and MCP tool behavior through an external MCP client.
 
 ## Initial data sources
 
 - **Atom feed:** https://www.indrastra.com/feeds/posts/default?alt=atom
 - **OAI-PMH:** https://oai.indrastra.com/
 
-Live source inspection was completed on November 30, 2026. Blogger Atom reports approximately 5,216 posts; a 50-entry page size was verified for safe archive harvesting. The OAI-PMH endpoint advertises only the `oai_dc` metadata format and its current `ListRecords` response returned 59 records without a resumption token. The Atom feed is the preferred source for richer HTML article content.
+Live source inspection was completed on November 30, 2026. Blogger Atom reported approximately 5,216 posts; a 50-entry page size was verified for archive harvesting. OAI-PMH advertises `oai_dc`; the inspected ListRecords response returned 59 records. Atom is preferred for richer HTML article content.
 
-## Planned capabilities
+## Capabilities implemented
 
 - Search IndraStra publications.
-- Retrieve an article and its available metadata.
+- Retrieve articles and available metadata.
 - Discover latest publications.
-- Search by topic or category.
-- Find related publications.
-- Return canonical source URLs to support traceability.
+- Return canonical source URLs.
+- FTS5 full-text search with BM25 ranking.
+- Atom and OAI-PMH ingestion, normalization, deduplication, checkpointing, and run tracking.
+- Read-only MCP retrieval service.
 
-The initial service will be read-only and will not publish, edit, or delete content.
+The initial service is read-only and does not publish, edit, or delete IndraStra content.
 
 ## Architecture
 
-The planned flow is:
-
-```text
+```
 Atom + OAI-PMH
       |
       v
 Feed ingestion and normalization
       |
       v
-Cloudflare D1 (planned)
+Cloudflare D1
       |
       v
-Search and retrieval
+FTS5 search and retrieval
       |
       v
-MCP server (planned)
+MCP server
       |
       v
 AI assistants and agent clients
 ```
 
-Cloudflare Workers and D1 are the initial infrastructure. The production D1 database and a separate staging D1 database have been created in the APAC region. Staging is isolated and has a manual GitHub Actions deployment workflow. The Worker is configured for harvesting every three hours, with the latest Atom page plus up to eight archive pages per run. FTS5 full-text indexing with BM25-ranked search has been implemented and its trigger behavior verified directly in D1. The first deployment and harvest are still pending. GitHub Actions currently passes dependency installation, Wrangler type generation, TypeScript type-checking, and the parser/schema tests. R2 and semantic search may be added only if measured requirements justify them.
+Cloudflare Workers and D1 are the initial infrastructure. Separate staging and production databases exist in APAC. Staging is isolated and deploys through a manual GitHub Actions workflow. Staging harvests are scheduled every six hours; production is configured separately. Atom archive backfill processes the latest page plus up to eight archive pages per scheduled run. R2 and semantic search may be added only if measured requirements justify them.
 
 ## Relationship to IndraStra services
 
@@ -70,7 +84,7 @@ Cloudflare Workers and D1 are the initial infrastructure. The production D1 data
 
 ## Development
 
-Implementation instructions will be added alongside the application scaffold. Do not commit credentials or local environment files. Use Cloudflare's secret management for deployment credentials.
+Do not commit credentials or local environment files. Use Cloudflare secret management for deployment credentials and the staging harvest trigger token.
 
 ## Security
 
