@@ -14,6 +14,10 @@ function createServer(env: Env): McpServer {
   return server;
 }
 
+function unauthorized(): Response {
+  return Response.json({ error: "Unauthorized" }, { status: 401 });
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -26,6 +30,60 @@ export default {
         stage: env.DEPLOYMENT_STAGE ?? "development",
         note: "Feed ingestion and deployment verification is pending for this stage.",
       });
+    }
+
+    // Manual harvest trigger is deliberately restricted to staging.
+    if (url.pathname === "/admin/harvest") {
+      if (env.DEPLOYMENT_STAGE !== "staging") {
+        return Response.json({ error: "Manual harvest is disabled outside staging." }, { status: 404 });
+      }
+      if (request.method !== "POST") {
+        return Response.json({ error: "Method not allowed. Use POST." }, { status: 405, headers: { Allow: "POST" } });
+      }
+      if (!env.HARVEST_TRIGGER_TOKEN) {
+        return Response.json({ error: "Staging harvest trigger is not configured." }, { status: 503 });
+      }
+      const authorization = request.headers.get("Authorization");
+      if (authorization !== `Bearer ${env.HARVEST_TRIGGER_TOKEN}`) return unauthorized();
+
+      const cutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+      const active = await env.DB.prepare(
+        "SELECT source, started_at FROM harvest_runs WHERE status = 'running' AND started_at >= ? LIMIT 1",
+      ).bind(cutoff).first<{ source: string; started_at: string }>();
+      if (active) {
+        return Response.json(
+          { error: "A harvest is already running.", active_run: active },
+          { status: 409 },
+        );
+      }
+
+      const startedAt = new Date().toISOString();
+      const results: Record<string, unknown> = {};
+      let failed = false;
+      try {
+        results.atom = await harvestAtom(env);
+      } catch (error) {
+        failed = true;
+        results.atom = { status: "failed", error: String(error) };
+        console.error(JSON.stringify({ event: "manual_atom_harvest_failed", error: String(error) }));
+      }
+      try {
+        results.oai_pmh = await harvestOaiPmh(env);
+      } catch (error) {
+        failed = true;
+        results.oai_pmh = { status: "failed", error: String(error) };
+        console.error(JSON.stringify({ event: "manual_oai_pmh_harvest_failed", error: String(error) }));
+      }
+
+      const completedAt = new Date().toISOString();
+      console.log(JSON.stringify({ event: "manual_staging_harvest_completed", startedAt, completedAt, results }));
+      return Response.json({
+        stage: "staging",
+        status: failed ? "partial_or_failed" : "success",
+        started_at: startedAt,
+        completed_at: completedAt,
+        results,
+      }, { status: failed ? 207 : 200 });
     }
 
     const handler = createMcpHandler(() => createServer(env), {
