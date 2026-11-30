@@ -64,7 +64,7 @@ export function registerTools(server: McpServer, env: Env): void {
             service: env.MCP_SERVER_NAME ?? "IndraStra MCP",
             version: env.MCP_SERVER_VERSION ?? "0.1.0",
             status: indexReady ? "available" : "degraded",
-            deployment_stage: "development",
+            deployment_stage: env.DEPLOYMENT_STAGE ?? "development",
             database_binding_available: Boolean(env.DB),
             index_ready: indexReady,
             fts_ready: indexReady,
@@ -184,7 +184,6 @@ export function registerTools(server: McpServer, env: Env): void {
     },
   );
 
-
   server.registerTool(
     "get_harvest_status",
     {
@@ -208,5 +207,4 @@ export function registerTools(server: McpServer, env: Env): void {
       };
     },
   );
-
 }
