@@ -48,7 +48,8 @@ export function registerTools(server: McpServer, env: Env): void {
       let articleCount = 0;
       try {
         const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM articles").first<{ count: number }>();
-        if (row) {
+        const fts = await env.DB.prepare("SELECT COUNT(*) AS count FROM articles_fts").first<{ count: number }>();
+        if (row && fts) {
           indexReady = true;
           articleCount = Number(row.count ?? 0);
         }
@@ -66,6 +67,7 @@ export function registerTools(server: McpServer, env: Env): void {
             deployment_stage: "development",
             database_binding_available: Boolean(env.DB),
             index_ready: indexReady,
+            fts_ready: indexReady,
             indexed_article_count: articleCount,
             sources: {
               atom: env.ATOM_FEED_URL ?? "https://www.indrastra.com/feeds/posts/default?alt=atom",
