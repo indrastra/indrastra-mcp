@@ -5,4 +5,5 @@ export interface Env {
   ATOM_FEED_URL?: string;
   OAI_PMH_BASE_URL?: string;
   DEPLOYMENT_STAGE?: string;
+  HARVEST_TRIGGER_TOKEN?: string;
 }
