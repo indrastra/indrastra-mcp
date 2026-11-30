@@ -5,9 +5,11 @@
 Staging uses its own Worker and D1 database:
 
 - Worker: `indrastra-mcp-staging`
+- URL: https://indrastra-mcp-staging.indrastra1.workers.dev/
+- MCP endpoint: https://indrastra-mcp-staging.indrastra1.workers.dev/mcp
 - D1: `indrastra-mcp-staging-db`
 - D1 ID: `11500645-de2f-43ea-8a52-08f384c13937`
-- Cron: every six hours
+- Cron: `0 */6 * * *` (every six hours)
 - Production Worker and production D1 are not used by staging.
 
 The default Wrangler configuration is `indrastra-mcp-dev` for local development. Explicit `--env staging` and `--env production` are required for deployments.
@@ -18,7 +20,7 @@ The staging deployment is manual (`workflow_dispatch`) through **Actions → Dep
 
 Configure these repository or staging-environment secrets before running:
 
-- `CF_API_TOKEN`: Cloudflare API token with Worker deployment and D1 migration permissions for this account.
+- `CF_API_TOKEN`: Cloudflare API token with Worker deployment and D1 migration permissions scoped appropriately.
 - `CF_ACCOUNT_ID`: Cloudflare account ID.
 
 The workflow runs:
@@ -31,48 +33,44 @@ The workflow runs:
 
 ## Manual staging harvest trigger
 
-The Worker supports an authenticated manual trigger at:
+The Worker supports an authenticated manual trigger at `POST /admin/harvest`. This route is staging-only and requires the Cloudflare Worker secret `HARVEST_TRIGGER_TOKEN` plus the request header `Authorization: Bearer <token>`. It rejects non-POST methods, unauthorized requests, and concurrent harvests. It returns HTTP 202 Accepted and runs the harvest in the background using the Worker execution context. Progress is monitored through MCP harvest-status tooling and the staging D1 harvest-run records.
 
-- `POST /admin/harvest`
+Never commit the token. It is configured as a Cloudflare secret on the staging Worker.
 
-This route is **staging-only**. It returns 404 outside the staging deployment and requires:
+## Initial staging harvest — verified November 30, 2026
 
-- Cloudflare Worker secret `HARVEST_TRIGGER_TOKEN`
-- Request header `Authorization: Bearer <token>`
+The first manual harvest was accepted and both source jobs completed successfully:
 
-The handler rejects non-POST methods, unauthorized requests, and concurrent harvests. It runs Atom ingestion followed by OAI-PMH ingestion and returns the source results. The trigger returns HTTP 202 Accepted immediately and runs in the background using the Worker execution context. Monitor progress through the MCP `get_harvest_status` tool.
+| Source | Status | Seen | Added | Updated |
+|---|---|---:|---:|---:|
+| Blogger Atom | Success | 450 | 450 | 0 |
+| OAI-PMH | Success | 59 | 0 | 0 |
 
-To configure the secret, open the Cloudflare dashboard for the `indrastra-mcp-staging` Worker, go to **Settings → Variables and Secrets**, add `HARVEST_TRIGGER_TOKEN` as a secret, and deploy/redeploy the Worker after setting it. Use a long random value and store it securely. Never commit the token.
+Database and index checks:
 
-Trigger example (run from a secure terminal; substitute the token without putting it into shell history if possible):
+- `articles`: 450 records.
+- `articles_fts`: 450 indexed records.
+- FTS5 MATCH query returned article records.
+- Atom checkpoint recorded next archive page at `start-index=451&max-results=50`.
+- OAI-PMH source state and last-success timestamp recorded.
+- No errors recorded for the two initial harvest runs.
 
-```bash
-curl -X POST https://indrastra-mcp-staging.indrastra1.workers.dev/admin/harvest \
-  -H "Authorization: Bearer $HARVEST_TRIGGER_TOKEN"
-```
+Recent records were verified in D1, including articles published in late November 2026.
 
-A successful response contains per-source counts (seen, added, updated, unchanged, pages). HTTP 207 indicates one or both sources failed or partially completed. HTTP 409 means a harvest is already running.
+## First staging validation checklist
 
-## First staging validation
-
-After the deployment succeeds, test the staging Worker endpoint:
-
-- Root status URL: `https://indrastra-mcp-staging.indrastra1.workers.dev/`
-- MCP endpoint: `https://indrastra-mcp-staging.indrastra1.workers.dev/mcp`
-
-Acceptance checklist:
-
-- [ ] Root endpoint returns status JSON and identifies staging.
-- [ ] MCP initialization completes.
+- [x] Root endpoint returns status JSON and identifies staging.
+- [ ] MCP initialization completes through an external client.
 - [ ] Tool discovery returns expected tools.
 - [ ] Search handles no matches and matching results.
 - [ ] Article retrieval returns metadata, content, and canonical URL.
 - [ ] Harvest-status tool reports staging database state.
-- [ ] First Atom harvest completes and article counts are verified.
-- [ ] OAI-PMH harvest completes.
-- [ ] FTS index count matches expected article count.
-- [ ] Scheduled harvest execution is verified.
+- [x] First Atom harvest completes and article counts are verified.
+- [x] OAI-PMH harvest completes.
+- [x] FTS index count matches article count.
+- [ ] Automatic six-hour scheduled harvest execution is verified.
+- [ ] Incremental/repeat harvest idempotency is verified.
 
 ## Safety
 
-Do not deploy production from the staging workflow. Production deployment remains a separate workflow/action. Do not add Cloudflare credentials or the manual trigger token to repository files or commits.
+Do not deploy production from the staging workflow. Production deployment remains separate. Do not add Cloudflare credentials or the manual trigger token to repository files or commits. Keep staging bound only to its dedicated D1 database.
