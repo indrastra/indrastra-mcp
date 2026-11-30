@@ -29,14 +29,36 @@ The workflow runs:
 4. Applies D1 migrations to the staging database.
 5. Deploys the Worker using `wrangler deploy --env staging`.
 
+## Manual staging harvest trigger
+
+The Worker supports an authenticated manual trigger at:
+
+- `POST /admin/harvest`
+
+This route is **staging-only**. It returns 404 outside the staging deployment and requires:
+
+- Cloudflare Worker secret `HARVEST_TRIGGER_TOKEN`
+- Request header `Authorization: Bearer <token>`
+
+The handler rejects non-POST methods, unauthorized requests, and concurrent harvests. It runs Atom ingestion followed by OAI-PMH ingestion and returns the source results. The trigger is synchronous; keep the caller open until the response completes.
+
+To configure the secret, open the Cloudflare dashboard for the `indrastra-mcp-staging` Worker, go to **Settings → Variables and Secrets**, add `HARVEST_TRIGGER_TOKEN` as a secret, and deploy/redeploy the Worker after setting it. Use a long random value and store it securely. Never commit the token.
+
+Trigger example (run from a secure terminal; substitute the token without putting it into shell history if possible):
+
+```bash
+curl -X POST https://indrastra-mcp-staging.indrastra1.workers.dev/admin/harvest \
+  -H "Authorization: Bearer $HARVEST_TRIGGER_TOKEN"
+```
+
+A successful response contains per-source counts (seen, added, updated, unchanged, pages). HTTP 207 indicates one or both sources failed or partially completed. HTTP 409 means a harvest is already running.
+
 ## First staging validation
 
 After the deployment succeeds, test the staging Worker endpoint:
 
-- Root status URL: `https://indrastra-mcp-staging.<workers-subdomain>.workers.dev/`
-- MCP endpoint: `https://indrastra-mcp-staging.<workers-subdomain>.workers.dev/mcp`
-
-The actual Workers subdomain is determined by the Cloudflare account.
+- Root status URL: `https://indrastra-mcp-staging.indrastra1.workers.dev/`
+- MCP endpoint: `https://indrastra-mcp-staging.indrastra1.workers.dev/mcp`
 
 Acceptance checklist:
 
@@ -53,4 +75,4 @@ Acceptance checklist:
 
 ## Safety
 
-Do not deploy production from the staging workflow. Production deployment remains a separate workflow/action. Do not add Cloudflare credentials to repository files or commits.
+Do not deploy production from the staging workflow. Production deployment remains a separate workflow/action. Do not add Cloudflare credentials or the manual trigger token to repository files or commits.
