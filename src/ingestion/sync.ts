@@ -109,14 +109,33 @@ async function fetchXml(url: string, source: "atom" | "oai-pmh"): Promise<string
     throw new Error(`Rejected unexpected ${source} feed URL host.`);
   }
 
-  const response = await fetch(url, {
-    headers: { Accept: "application/xml, application/atom+xml, text/xml;q=0.9" },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`Feed HTTP ${response.status} from ${parsedUrl.hostname}`);
-  const text = await response.text();
-  if (!text.includes("<")) throw new Error("Feed response did not appear to contain XML.");
-  return text;
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: "application/xml, application/atom+xml, text/xml;q=0.9" },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        const retryable = response.status === 429 || response.status >= 500;
+        if (!retryable || attempt === 2) throw new Error(`Feed HTTP ${response.status} from ${parsedUrl.hostname}`);
+        const retryAfter = Number(response.headers.get("retry-after"));
+        const delay = Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(retryAfter * 1000, 10000)
+          : 500 * (2 ** attempt) + Math.floor(Math.random() * 250);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        continue;
+      }
+      const text = await response.text();
+      if (!text.includes("<")) throw new Error("Feed response did not appear to contain XML.");
+      return text;
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      if (attempt === 2) break;
+      await new Promise((resolve) => setTimeout(resolve, 500 * (2 ** attempt) + Math.floor(Math.random() * 250)));
+    }
+  }
+  throw lastError ?? new Error("Feed request failed after retry attempts.");
 }
 
 async function startRun(env: Env, source: "atom" | "oai-pmh"): Promise<number> {
