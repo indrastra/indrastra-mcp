@@ -23,8 +23,8 @@ export default {
         service: env.MCP_SERVER_NAME ?? "IndraStra MCP",
         status: "available",
         mcp_endpoint: "/mcp",
-        stage: "development",
-        note: "Feed ingestion and deployment are not yet verified.",
+        stage: env.DEPLOYMENT_STAGE ?? "development",
+        note: "Feed ingestion and deployment verification is pending for this stage.",
       });
     }
 
