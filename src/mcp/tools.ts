@@ -88,17 +88,24 @@ export function registerTools(server: McpServer, env: Env): void {
       }),
     },
     async ({ query, limit }) => {
-      const term = `%${query.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+      const tokens = (query.match(/[A-Za-z0-9][A-Za-z0-9'-]{1,}/g) ?? []).slice(0, 12);
+      if (!tokens.length) {
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({ query, result_count: 0, results: [], message: "No searchable terms were found in the query." }, null, 2),
+          }],
+        };
+      }
+      const matchQuery = tokens.map((token) => `"${token.replace(/"/g, '""')}"`).join(" OR ");
       const { results } = await env.DB.prepare(
-        `SELECT id, title, author, publication_date, abstract, url, categories_json, source
-         FROM articles
-         WHERE title LIKE ? ESCAPE '\\'
-            OR abstract LIKE ? ESCAPE '\\'
-            OR content LIKE ? ESCAPE '\\'
-            OR categories_json LIKE ? ESCAPE '\\'
-         ORDER BY COALESCE(publication_date, updated_date) DESC
+        `SELECT a.id, a.title, a.author, a.publication_date, a.abstract, a.url, a.categories_json, a.source
+         FROM articles_fts
+         JOIN articles AS a ON a.rowid = articles_fts.rowid
+         WHERE articles_fts MATCH ?
+         ORDER BY bm25(articles_fts, 5.0, 2.0, 1.0, 0.5)
          LIMIT ?`,
-      ).bind(term, term, term, term, limit).all<ArticleRow>();
+      ).bind(matchQuery, limit).all<ArticleRow>();
 
       return {
         content: [{
