@@ -1,4 +1,4 @@
-import { asArray, textValue, xmlParser } from "./xml";
+import { asArray, htmlToText, textValue, xmlParser } from "./xml";
 import type { NormalizedArticle } from "./atom";
 
 export type OaiPage = {
@@ -28,18 +28,19 @@ export function parseOaiPmh(xml: string, harvestedAt = new Date().toISOString())
     const dc = (metadata["oai_dc:dc"] ?? metadata.dc ?? {}) as Record<string, unknown>;
 
     const title = textValue(dc["dc:title"] ?? dc.title);
-    const url = asArray(dc["dc:identifier"] ?? dc.identifier)
-      .map(textValue)
-      .find((identifier) => identifier?.startsWith("http")) ?? null;
+    const identifiers = asArray(dc["dc:identifier"] ?? dc.identifier).map(textValue);
+    const url = identifiers.find((identifier) => identifier?.startsWith("http")) ?? null;
     if (!title || !url) continue;
 
     const identifier = textValue(header.identifier);
     const date = textValue(dc["dc:date"] ?? dc.date) ?? textValue(header.datestamp);
     const creator = textValue(dc["dc:creator"] ?? dc.creator);
     const description = textValue(dc["dc:description"] ?? dc.description);
-    const sets = asArray(header.setSpec as unknown as string | string[])
-      .map(textValue)
-      .filter((value): value is string => Boolean(value));
+    const fullText = description;
+    const excerpt = htmlToText(description).slice(0, 1200);
+    const setSpecs = asArray(header.setSpec as unknown as string | string[]).map(textValue).filter((value): value is string => Boolean(value));
+    const subjects = asArray(dc["dc:subject"] ?? dc.subject).map(textValue).filter((value): value is string => Boolean(value));
+    const categories = [...new Set([...setSpecs, ...subjects])];
 
     articles.push({
       id: identifier ?? url,
@@ -49,10 +50,10 @@ export function parseOaiPmh(xml: string, harvestedAt = new Date().toISOString())
       author: creator,
       publication_date: date,
       updated_date: textValue(header.datestamp),
-      abstract: description,
-      content: null,
+      abstract: excerpt || null,
+      content: fullText,
       url,
-      categories: sets,
+      categories,
       ark_identifier: null,
       source_datestamp: textValue(header.datestamp),
       last_harvested: harvestedAt,
