@@ -43,23 +43,39 @@ export function registerTools(server: McpServer, env: Env): void {
       description: "Return basic service status and configured publication sources. Does not expose credentials or infrastructure identifiers.",
       inputSchema: z.object({}),
     },
-    async () => ({
-      content: [{
-        type: "text",
-        text: JSON.stringify({
-          service: env.MCP_SERVER_NAME ?? "IndraStra MCP",
-          version: env.MCP_SERVER_VERSION ?? "0.1.0",
-          status: "operational",
-          deployment_stage: "development",
-          database_binding_available: Boolean(env.DB),
-          sources: {
-            atom: env.ATOM_FEED_URL ?? "https://www.indrastra.com/feeds/posts/default?alt=atom",
-            oai_pmh: env.OAI_PMH_BASE_URL ?? "https://oai.indrastra.com/",
-          },
-          note: "This status confirms the MCP service handler is running; it does not certify that feed harvesting or production deployment is complete.",
-        }, null, 2),
-      }],
-    }),
+    async () => {
+      let indexReady = false;
+      let articleCount = 0;
+      try {
+        const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM articles").first<{ count: number }>();
+        if (row) {
+          indexReady = true;
+          articleCount = Number(row.count ?? 0);
+        }
+      } catch {
+        // The D1 binding may exist before the initial migration has been applied.
+      }
+
+      return {
+        content: [{
+          type: "text",
+          text: JSON.stringify({
+            service: env.MCP_SERVER_NAME ?? "IndraStra MCP",
+            version: env.MCP_SERVER_VERSION ?? "0.1.0",
+            status: indexReady ? "available" : "degraded",
+            deployment_stage: "development",
+            database_binding_available: Boolean(env.DB),
+            index_ready: indexReady,
+            indexed_article_count: articleCount,
+            sources: {
+              atom: env.ATOM_FEED_URL ?? "https://www.indrastra.com/feeds/posts/default?alt=atom",
+              oai_pmh: env.OAI_PMH_BASE_URL ?? "https://oai.indrastra.com/",
+            },
+            note: "A ready index only confirms that the article table is accessible. Feed synchronization and production deployment are tracked separately.",
+          }, null, 2),
+        }],
+      };
+    },
   );
 
   server.registerTool(
