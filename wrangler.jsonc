@@ -10,12 +10,8 @@
     "MCP_SERVER_NAME": "IndraStra MCP",
     "MCP_SERVER_VERSION": "0.1.0",
     "OAI_PMH_BASE_URL": "https://oai.indrastra.com/",
-    "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom&max-results=50"
-  },
-  "triggers": {
-    "crons": [
-      "0 */3 * * *"
-    ]
+    "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom&max-results=50",
+    "DEPLOYMENT_STAGE": "development"
   },
   "d1_databases": [
     {
@@ -32,7 +28,8 @@
         "MCP_SERVER_NAME": "IndraStra MCP (Staging)",
         "MCP_SERVER_VERSION": "0.1.0-staging",
         "OAI_PMH_BASE_URL": "https://oai.indrastra.com/",
-        "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom&max-results=50"
+        "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom&max-results=50",
+        "DEPLOYMENT_STAGE": "staging"
       },
       "d1_databases": [
         {
@@ -54,7 +51,8 @@
         "MCP_SERVER_NAME": "IndraStra MCP",
         "MCP_SERVER_VERSION": "0.1.0",
         "OAI_PMH_BASE_URL": "https://oai.indrastra.com/",
-        "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom&max-results=50"
+        "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom&max-results=50",
+        "DEPLOYMENT_STAGE": "production"
       },
       "d1_databases": [
         {
