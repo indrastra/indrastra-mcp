@@ -65,6 +65,7 @@ Cloudflare Workers and D1 are the initial infrastructure. The D1 database has be
 
 - [Architecture](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)
+- [Feed ingestion details](docs/ingestion.md)
 
 ## Development
 
