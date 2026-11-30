@@ -14,14 +14,14 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 
 ## Phase 1 — Source inspection and feed ingestion
 
-- [ ] Inspect the live Atom feed response and pagination.
-- [ ] Inspect OAI-PMH Identify, ListMetadataFormats, ListSets, ListRecords, and GetRecord behavior.
-- [ ] Determine supported metadata formats and datestamp granularity.
-- [ ] Implement Atom parsing and incremental harvesting.
-- [ ] Implement OAI-PMH harvesting, resumption tokens, and retry handling.
-- [ ] Normalize records and deduplicate by source identifiers/canonical URLs.
-- [ ] Add content hashing and update detection.
-- [ ] Record harvest runs and failures.
+- [x] Inspect the live Atom feed response and pagination.
+- [x] Inspect OAI-PMH Identify, ListMetadataFormats, and ListRecords behavior (GetRecord/ListSets remain to be checked).
+- [x] Determine supported metadata format (oai_dc) and datestamp granularity (YYYY-MM-DD).
+- [x] Implement Atom parsing and latest-page harvesting with archive checkpointing.
+- [x] Implement OAI-PMH ListRecords parsing and resumption-token support; retry/backoff remains to be added.
+- [x] Normalize records and deduplicate/upsert by canonical URL.
+- [x] Add content hashing and update detection.
+- [x] Record harvest runs and failures.
 
 Acceptance criteria:
 - A repeat harvest does not create duplicate records.
@@ -32,11 +32,11 @@ Acceptance criteria:
 
 ## Phase 2 — Database
 
-- [ ] Finalize D1 schema from observed feed fields.
-- [ ] Add migrations and useful indexes.
-- [ ] Store harvest checkpoints and per-source status.
+- [x] Finalize initial D1 schema from observed Atom and OAI-PMH fields.
+- [x] Add initial migration and indexes (migration applied to the Cloudflare D1 database).
+- [x] Store Atom archive checkpoints and per-source harvest status.
 - [ ] Test transactions and idempotent upserts.
-- [ ] Decide whether full text belongs in D1 or optional R2 storage based on measured record sizes.
+- [x] Keep full article content in D1 for initial release; live feed article sizes were inspected.
 
 ## Phase 3 — Search and retrieval
 
@@ -76,3 +76,23 @@ Acceptance criteria:
 ## Release gates
 
 Do not call the service production-ready until feed synchronization, source attribution, protocol behavior, rate limiting, error handling, and staging tests have passed. Do not claim compatibility with a client until it has been tested through an actual supported connection path.
+
+
+## Live source observations (2026-11-30)
+
+- Blogger Atom reports approximately 5,216 posts in `openSearch:totalResults`.
+- Atom page size 50 was verified to return 50 entries and a next-page link. Larger page sizes can produce large XML responses; use 50 as the archive page size.
+- OAI-PMH `Identify` reports protocol 2.0, earliest datestamp 2015-03-07, deletedRecord=no, granularity YYYY-MM-DD.
+- `ListMetadataFormats` reports `oai_dc` only.
+- `ListRecords&metadataPrefix=oai_dc` currently returned 59 records and no resumption token in the inspected response. Dublin Core descriptions contain full-text-like article content; the Atom feed is the preferred source for richer HTML article content.
+
+## Current implementation progress
+
+- [x] Cloudflare D1 database `indrastra-mcp-db` created in APAC.
+- [x] Initial schema applied and verified.
+- [x] Atom/OAI-PMH parser modules committed.
+- [x] Batch upsert implementation committed.
+- [x] Atom archive backfill checkpointing implemented.
+- [x] Scheduled harvesting configured every 3 hours, with newest Atom page plus up to 8 archive pages per run.
+- [ ] Install dependencies, type-check, and run tests in CI.
+- [ ] Deploy Worker and execute first real harvest.
