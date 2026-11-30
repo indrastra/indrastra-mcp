@@ -29,7 +29,7 @@ function serializeArticle(row: ArticleRow) {
     title: row.title,
     author: row.author,
     publication_date: row.publication_date,
-    abstract: row.abstract,
+    abstract: row.abstract?.slice(0, 900) ?? null,
     url: row.url,
     categories,
     source: row.source,
@@ -131,6 +131,10 @@ export function registerTools(server: McpServer, env: Env): void {
         : env.DB.prepare("SELECT * FROM articles WHERE id = ? LIMIT 1").bind(record_id);
 
       const article = await statement.first<Record<string, unknown>>();
+      if (article && typeof article.content === "string" && article.content.length > 30000) {
+        article.content_truncated = true;
+        article.content = article.content.slice(0, 30000);
+      }
       return {
         content: [{
           type: "text",
@@ -171,3 +175,27 @@ export function registerTools(server: McpServer, env: Env): void {
     },
   );
 }
+
+  server.registerTool(
+    "get_harvest_status",
+    {
+      description: "Inspect recent Atom and OAI-PMH harvesting runs, archive backfill progress, and source sync status.",
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(20).default(5),
+      }),
+    },
+    async ({ limit }) => {
+      const runs = await env.DB.prepare(
+        "SELECT id, source, started_at, completed_at, status, records_seen, records_added, records_updated, error_message FROM harvest_runs ORDER BY started_at DESC LIMIT ?",
+      ).bind(limit).all();
+      const state = await env.DB.prepare(
+        "SELECT source, checkpoint, last_success_at, updated_at FROM harvest_state ORDER BY source",
+      ).all();
+      return {
+        content: [{
+          type: "text",
+          text: JSON.stringify({ recent_runs: runs.results, source_state: state.results }, null, 2),
+        }],
+      };
+    },
+  );
