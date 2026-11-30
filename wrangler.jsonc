@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "indrastra-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "MCP_SERVER_NAME": "IndraStra MCP",
+    "MCP_SERVER_VERSION": "0.1.0",
+    "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom",
+    "OAI_PMH_BASE_URL": "https://oai.indrastra.com/"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "indrastra-mcp-db",
+      "database_id": "REPLACE_AFTER_D1_CREATION",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
