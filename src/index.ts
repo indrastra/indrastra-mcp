@@ -58,32 +58,33 @@ export default {
       }
 
       const startedAt = new Date().toISOString();
-      const results: Record<string, unknown> = {};
-      let failed = false;
-      try {
-        results.atom = await harvestAtom(env);
-      } catch (error) {
-        failed = true;
-        results.atom = { status: "failed", error: String(error) };
-        console.error(JSON.stringify({ event: "manual_atom_harvest_failed", error: String(error) }));
-      }
-      try {
-        results.oai_pmh = await harvestOaiPmh(env);
-      } catch (error) {
-        failed = true;
-        results.oai_pmh = { status: "failed", error: String(error) };
-        console.error(JSON.stringify({ event: "manual_oai_pmh_harvest_failed", error: String(error) }));
-      }
-
-      const completedAt = new Date().toISOString();
-      console.log(JSON.stringify({ event: "manual_staging_harvest_completed", startedAt, completedAt, results }));
+      ctx.waitUntil((async () => {
+        const results: Record<string, unknown> = {};
+        try {
+          results.atom = await harvestAtom(env);
+        } catch (error) {
+          results.atom = { status: "failed", error: String(error) };
+          console.error(JSON.stringify({ event: "manual_atom_harvest_failed", error: String(error) }));
+        }
+        try {
+          results.oai_pmh = await harvestOaiPmh(env);
+        } catch (error) {
+          results.oai_pmh = { status: "failed", error: String(error) };
+          console.error(JSON.stringify({ event: "manual_oai_pmh_harvest_failed", error: String(error) }));
+        }
+        console.log(JSON.stringify({
+          event: "manual_staging_harvest_completed",
+          startedAt,
+          completedAt: new Date().toISOString(),
+          results,
+        }));
+      })());
       return Response.json({
         stage: "staging",
-        status: failed ? "partial_or_failed" : "success",
+        status: "started",
         started_at: startedAt,
-        completed_at: completedAt,
-        results,
-      }, { status: failed ? 207 : 200 });
+        message: "Harvest has been queued. Use the MCP get_harvest_status tool to monitor progress.",
+      }, { status: 202 });
     }
 
     const handler = createMcpHandler(() => createServer(env), {
