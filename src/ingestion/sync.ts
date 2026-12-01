@@ -361,6 +361,7 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
       await setRegistryCheckpoint(env, sourceType, sourceId, checkpoint);
     }
     const status = "success";
+    await setRegistryOaiCheckpoint(env, sourceId, null);
     const now = new Date().toISOString();
     await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status=?, records_seen=?, records_added=?, records_updated=? WHERE id=?")
       .bind(now, status, counts.seen, counts.added, counts.updated, runId).run();
@@ -430,17 +431,12 @@ export async function harvestRegistryOaiPmh(env: Env, sourceId: string, endpoint
   const counts: Counts = { seen: 0, added: 0, updated: 0, unchanged: 0 };
   let pages = 0;
   try {
-    const priorToken = await getRegistryOaiCheckpoint(env, sourceId);
-    let token: string | null = priorToken;
+    // Resumption tokens are session-scoped. Always begin a fresh ListRecords
+    // request on each scheduled run; only follow tokens within this run.
+    let token: string | null = null;
     let url = new URL(endpointUrl);
-    if (token) {
-      url.search = "";
-      url.searchParams.set("verb", "ListRecords");
-      url.searchParams.set("resumptionToken", token);
-    } else {
-      url.searchParams.set("verb", "ListRecords");
-      url.searchParams.set("metadataPrefix", "oai_dc");
-    }
+    url.searchParams.set("verb", "ListRecords");
+    url.searchParams.set("metadataPrefix", "oai_dc");
     while (pages < MAX_REGISTRY_OAI_PAGES) {
       const xml = await fetchRegistryOai(url.toString());
       const page = parseOaiPmh(xml, { sourceId, contentType });
