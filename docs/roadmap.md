@@ -46,7 +46,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 
 - [x] Implement initial read-only MCP tool surface.
 - [x] Implement server status, search, article retrieval, latest articles, and harvest status tools.
-- [ ] Validate initialization, tool discovery, invocation, errors, and transport behavior using MCP Inspector and at least one independent MCP client.
+- [x] Add unit-level MCP tool contract tests for registration, input validation, parameter binding, empty searches, and degraded status.\n- [ ] Validate initialization, tool discovery, invocation, errors, and transport behavior using MCP Inspector and at least one independent MCP client.
 - [ ] Test source traceability and empty-result behavior.
 
 ## Phase 5 — Staging and production
