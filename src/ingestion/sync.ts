@@ -411,12 +411,6 @@ async function fetchRegistryOai(endpointUrl: string): Promise<string> {
   return new TextDecoder().decode(merged);
 }
 
-async function getRegistryOaiCheckpoint(env: Env, sourceId: string): Promise<string | null> {
-  const row = await env.DB.prepare("SELECT checkpoint FROM harvest_state WHERE source = 'oai-pmh' AND source_id = ?")
-    .bind(sourceId).first<{ checkpoint: string | null }>();
-  return row?.checkpoint ?? null;
-}
-
 async function setRegistryOaiCheckpoint(env: Env, sourceId: string, checkpoint: string | null): Promise<void> {
   const now = new Date().toISOString();
   await env.DB.prepare("INSERT INTO harvest_state (source, source_id, checkpoint, updated_at) VALUES ('oai-pmh', ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET checkpoint=excluded.checkpoint, updated_at=excluded.updated_at")
