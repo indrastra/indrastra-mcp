@@ -37,7 +37,7 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
   const placeholders = urls.map(() => "?").join(",");
   const existingResult = await env.DB.prepare(
     `SELECT url, content_hash, source, source_id FROM articles WHERE url IN (${placeholders})`,
-  ).bind(...urls).all<{ url: string; content_hash: string | null; source: "atom" | "oai-pmh"; source_id: string }>();
+  ).bind(...urls).all<{ url: string; content_hash: string | null; source: "atom" | "rss" | "oai-pmh"; source_id: string }>();
   const existingByUrl = new Map(existingResult.results.map((row) => [row.url, row]));
 
   const statements = [];
@@ -47,12 +47,12 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
 
     // Atom is the richer primary source. Never allow OAI metadata to downgrade
     // an existing Atom record; OAI is used to populate records before Atom arrives.
-    if (existing?.source === "atom" && article.source === "oai-pmh") {
+    if ((existing?.source === "atom" || existing?.source === "rss") && article.source === "oai-pmh") {
       counts.unchanged++;
       continue;
     }
 
-    if (existing && existing.content_hash === hash && existing.source === article.source && existing.source_id === (article.source === "atom" ? "indrastra-blog" : "indrastra-oai")) {
+    if (existing && existing.content_hash === hash && existing.source === article.source && existing.source_id === (article.source_id ?? (article.source === "oai-pmh" ? "indrastra-oai" : "indrastra-blog"))) {
       counts.unchanged++;
       continue;
     }
@@ -73,16 +73,17 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
          author = COALESCE(excluded.author, articles.author),
          publication_date = COALESCE(excluded.publication_date, articles.publication_date),
          updated_date = COALESCE(excluded.updated_date, articles.updated_date),
-         abstract = CASE WHEN excluded.source = 'atom' THEN excluded.abstract ELSE COALESCE(articles.abstract, excluded.abstract) END,
-         content = CASE WHEN excluded.source = 'atom' THEN excluded.content ELSE COALESCE(articles.content, excluded.content) END,
-         categories_json = CASE WHEN excluded.source = 'atom' OR articles.source <> 'atom' THEN excluded.categories_json ELSE articles.categories_json END,
+         abstract = CASE WHEN excluded.source IN ('atom', 'rss') THEN excluded.abstract ELSE COALESCE(articles.abstract, excluded.abstract) END,
+         content = CASE WHEN excluded.source IN ('atom', 'rss') THEN excluded.content ELSE COALESCE(articles.content, excluded.content) END,
+         categories_json = CASE WHEN excluded.source IN ('atom', 'rss') OR articles.source NOT IN ('atom', 'rss') THEN excluded.categories_json ELSE articles.categories_json END,
          source_datestamp = COALESCE(excluded.source_datestamp, articles.source_datestamp),
          last_harvested = excluded.last_harvested,
-         content_hash = CASE WHEN excluded.source = 'atom' OR articles.source <> 'atom' THEN excluded.content_hash ELSE articles.content_hash END`,
+         content_hash = CASE WHEN excluded.source IN ('atom', 'rss') OR articles.source NOT IN ('atom', 'rss') THEN excluded.content_hash ELSE articles.content_hash END`,
     ).bind(
       await hashContent(article.url),
       article.source,
       sourceId,
+      article.content_type ?? "article",
       article.source_identifier,
       article.title,
       article.author,
