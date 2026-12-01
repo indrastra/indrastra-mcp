@@ -60,15 +60,16 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
     if (existing) counts.updated++;
     else counts.added++;
 
-    const sourceId = article.source === "atom" ? "indrastra-blog" : "indrastra-oai";
+    const sourceId = article.source_id ?? (article.source === "oai-pmh" ? "indrastra-oai" : "indrastra-blog");
     statements.push(env.DB.prepare(
       `INSERT INTO articles
         (id, source, source_id, content_type, source_identifier, title, author, publication_date, updated_date, abstract, content, url, categories_json, ark_identifier, source_datestamp, last_harvested, content_hash)
-       VALUES (?, ?, ?, 'article', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(url) DO UPDATE SET
-         source = CASE WHEN articles.source = 'atom' THEN 'atom' ELSE excluded.source END,
-         source_id = CASE WHEN articles.source = 'atom' THEN COALESCE(NULLIF(articles.source_id, 'legacy'), excluded.source_id) ELSE excluded.source_id END,
-         source_identifier = CASE WHEN articles.source = 'atom' AND excluded.source = 'oai-pmh' THEN articles.source_identifier ELSE COALESCE(excluded.source_identifier, articles.source_identifier) END,
+         source = CASE WHEN articles.source IN ('atom', 'rss') AND excluded.source = 'oai-pmh' THEN articles.source ELSE excluded.source END,
+         source_id = CASE WHEN articles.source IN ('atom', 'rss') AND excluded.source = 'oai-pmh' THEN articles.source_id ELSE excluded.source_id END,
+         content_type = CASE WHEN articles.source IN ('atom', 'rss') AND excluded.source = 'oai-pmh' THEN articles.content_type ELSE excluded.content_type END,
+         source_identifier = CASE WHEN articles.source IN ('atom', 'rss') AND excluded.source = 'oai-pmh' THEN articles.source_identifier ELSE COALESCE(excluded.source_identifier, articles.source_identifier) END,
          title = excluded.title,
          author = COALESCE(excluded.author, articles.author),
          publication_date = COALESCE(excluded.publication_date, articles.publication_date),
