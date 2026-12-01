@@ -3,6 +3,7 @@ import { parseAtomFeed, parseFeed, type NormalizedArticle } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
 import { shouldReplaceSource } from "./registry";
 import { htmlToText } from "./xml";
+import { enrichWikiPages } from "./mediawiki";
 
 const ATOM_PAGE_SIZE = 50;
 const MAX_ATOM_BACKFILL_PAGES = 8;
@@ -348,7 +349,10 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
   let checkpoint: string | null = null;
   try {
     const first = await fetchRegistryFeed(endpointUrl);
-    const firstPage = parseFeed(first, { sourceId, contentType });
+    const parsedFirstPage = parseFeed(first, { sourceId, contentType });
+    const firstPage = sourceId === "wiki-indrastra"
+      ? { ...parsedFirstPage, articles: await enrichWikiPages(parsedFirstPage.articles) }
+      : parsedFirstPage;
     mergeCounts(counts, await upsertArticlesBatch(env, firstPage.articles));
     pages = 1;
     if (sourceType === "atom") {
@@ -359,7 +363,10 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
         if (parsedNext.protocol !== "https:" || !REGISTRY_ALLOWED_HOSTS.has(parsedNext.hostname)) throw new Error("Feed pagination URL rejected by endpoint security policy.");
         visited.add(nextUrl);
         const xml = await fetchRegistryFeed(nextUrl);
-        const page = parseFeed(xml, { sourceId, contentType });
+        const parsedPage = parseFeed(xml, { sourceId, contentType });
+        const page = sourceId === "wiki-indrastra"
+          ? { ...parsedPage, articles: await enrichWikiPages(parsedPage.articles) }
+          : parsedPage;
         mergeCounts(counts, await upsertArticlesBatch(env, page.articles));
         pages++;
         nextUrl = page.nextUrl;
