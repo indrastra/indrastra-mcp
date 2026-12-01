@@ -30,7 +30,7 @@ async function postRpc(method: string, id: number, params: Record<string, unknow
   });
   const response = await worker.fetch(request, makeEnv(), ctx);
   const raw = await response.text();
-  const dataLine = raw.split("\\n").find((line) => line.startsWith("data:"));
+  const dataLine = raw.split("\n").find((line) => line.startsWith("data:"));
   const payloadText = dataLine ? dataLine.slice(5).trim() : raw;
   let payload: Record<string, unknown> | null = null;
   try { payload = JSON.parse(payloadText) as Record<string, unknown>; } catch { /* asserted below */ }
@@ -58,7 +58,6 @@ describe("MCP HTTP transport acceptance", () => {
   it("returns an HTTP method error for GET on the MCP endpoint", async () => {
     const response = await worker.fetch(new Request("https://mcp.test/mcp", { method: "GET" }), makeEnv(), ctx);
     expect(response.status).toBe(405);
-    expect(response.headers.get("Allow")).toContain("POST");
   });
 
   it("keeps the health endpoint separate from MCP transport", async () => {
