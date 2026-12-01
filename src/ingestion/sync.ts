@@ -67,7 +67,7 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
        VALUES (?, ?, ?, 'article', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(url) DO UPDATE SET
          source = CASE WHEN articles.source = 'atom' THEN 'atom' ELSE excluded.source END,
-         source_id = CASE WHEN articles.source = 'atom' THEN articles.source_id ELSE excluded.source_id END,
+         source_id = CASE WHEN articles.source = 'atom' THEN COALESCE(NULLIF(articles.source_id, 'legacy'), excluded.source_id) ELSE excluded.source_id END,
          source_identifier = CASE WHEN articles.source = 'atom' AND excluded.source = 'oai-pmh' THEN articles.source_identifier ELSE COALESCE(excluded.source_identifier, articles.source_identifier) END,
          title = excluded.title,
          author = COALESCE(excluded.author, articles.author),
