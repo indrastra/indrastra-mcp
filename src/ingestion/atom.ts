@@ -16,6 +16,8 @@ export type NormalizedArticle = {
   source_datestamp: string | null;
   last_harvested: string;
   content_hash: string | null;
+  source_id?: string;
+  content_type?: string;
 };
 
 export type ParsedFeedPage = {
@@ -75,7 +77,7 @@ function parseAtom(feed: Record<string, unknown>, options: FeedParseOptions): Pa
       .map((category) => textValue(category["@_term"])).filter((term): term is string => Boolean(term));
     const identifier = textValue(entry.id);
     articles.push({
-      id: identifier ?? url, source: "atom", source_identifier: identifier, title,
+      id: identifier ?? url, source: "atom", source_id: options.sourceId, content_type: options.contentType, source_identifier: identifier, title,
       author: textValue(authorObject.name), publication_date: published ?? updated, updated_date: updated,
       abstract: textValue(entry.summary) ?? excerpt, content, url, categories, ark_identifier: null,
       source_datestamp: updated ?? published, last_harvested: harvestedAt, content_hash: null,
@@ -102,7 +104,7 @@ function parseRss(channel: Record<string, unknown>, options: FeedParseOptions): 
     const identifier = textValue(item.guid) ?? url;
     const cats = asArray(item.category as unknown as string | string[]).map(textValue).filter((v): v is string => Boolean(v));
     articles.push({
-      id: identifier, source: "rss", source_identifier: identifier, title,
+      id: identifier, source: "rss", source_id: options.sourceId, content_type: options.contentType, source_identifier: identifier, title,
       author: textValue(item["dc:creator"] ?? item.author), publication_date: published,
       updated_date: rssDate(item["atom:updated"]), abstract: htmlToText(textValue(item.description)).slice(0,1200),
       content, url, categories: cats, ark_identifier: null, source_datestamp: published,
