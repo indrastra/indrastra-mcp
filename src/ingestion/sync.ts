@@ -445,6 +445,7 @@ export async function harvestRegistryOaiPmh(env: Env, sourceId: string, endpoint
       url.searchParams.set("verb", "ListRecords");
       url.searchParams.set("resumptionToken", token);
     }
+    await setRegistryOaiCheckpoint(env, sourceId, null);
     const now = new Date().toISOString();
     await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status=?, records_seen=?, records_added=?, records_updated=? WHERE id=?")
       .bind(now, "success", counts.seen, counts.added, counts.updated, runId).run();
