@@ -105,7 +105,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Register Wiki@IndraStra as a candidate source; validate its feed/API endpoint before enabling (source remains disabled pending enrichment validation).
 - [ ] Add source and content-type filters to search and latest-publication tools.
 - [ ] Test independent checkpoints, source failures, disabled sources, deduplication, and content priority.
-- [x] Implement MediaWiki RecentChanges-to-page-content enrichment adapter; CI validation pending.
+- [x] Implement and CI-validate MediaWiki RecentChanges-to-page-content enrichment adapter.
 - [x] Keep source administration private; MCP retrieval tools remain read-only.
 
 See [multi-source registry design](multi-source.md).
