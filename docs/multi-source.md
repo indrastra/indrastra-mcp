@@ -1,0 +1,51 @@
+# IndraStra MCP — Multi-source Registry
+
+## Goal
+
+Replace the current two hard-coded ingestion endpoints with a registry-driven source model. Every registered feed has a stable source ID, source type, endpoint, enablement flag, priority, schedule interval, content type, and metadata configuration. Harvest history and checkpoints are tracked per source ID.
+
+## Registry baseline
+
+| Source ID | Name | Type | Endpoint | Status | Content type | Cadence |
+|---|---|---|---|---|---|---|
+| `indrastra-blog` | IndraStra Global | Atom | `https://www.indrastra.com/feeds/posts/default?alt=atom` | Enabled | Article | 6 hours |
+| `indrastra-oai` | IndraStra OAI-PMH | OAI-PMH | `https://oai.indrastra.com/` | Enabled | Article | 6 hours |
+| `wiki-indrastra` | Wiki@IndraStra | Atom | `https://wiki.indrastra.com/index.php?title=Special:RecentChanges&feed=atom` | Disabled pending endpoint validation | Wiki page | 6 hours |
+
+The Wiki endpoint is a candidate configuration only. Validate it against the live Wiki@IndraStra installation before enabling harvesting. If it does not provide a compatible feed, use a supported MediaWiki API adapter or another verified export/feed endpoint.
+
+## Architecture
+
+1. **Registry:** D1 table `sources` is the authoritative list of ingestion sources.
+2. **Adapters:** Atom, RSS, and OAI-PMH adapters parse each registered source into a shared normalized record shape.
+3. **Validation:** HTTPS, host allowlisting, response type/size, and adapter-specific validation protect ingestion from unsafe or unexpected endpoints.
+4. **Source-aware records:** Every record stores both a normalized source type and stable `source_id`. Canonical URL remains the deduplication key.
+5. **Priority:** Richer/authoritative source data may update a record without downgrading higher-priority content. Priority is registry-managed and not inferred from feed arrival order.
+6. **Run state:** Checkpoints and run status are keyed to source IDs so feeds can be independently paused, retried, and resumed.
+7. **Search:** Search and latest-record tools gain optional source and content-type filters; unfiltered queries search the entire IndraStra knowledge corpus.
+8. **Admin:** Registry management remains protected and out of the public read-only MCP tool surface. No public MCP tool may create, modify, enable, disable, or delete source configuration.
+
+## Planned adapter/source expansion
+
+- Wiki@IndraStra (after live endpoint verification)
+- Additional IndraStra RSS/Atom feeds
+- Journal feeds
+- OAI-PMH repositories
+- E-books/catalogue and other structured publishing sources, using adapters appropriate to their source format
+
+## Migration safety
+
+Migration 0003 preserves article row IDs and existing harvested records, maps legacy Atom/OAI source values to stable source IDs, rebuilds FTS5 maintenance triggers, and rebuilds the search index. Apply and verify the migration in staging first. Do not apply to production before a staging migration check confirms row counts, FTS parity, search behavior, and harvest-state preservation.
+
+## Implementation milestones
+
+- [x] Branch created for feature work; default branch and production resources remain unchanged.
+- [x] Registry schema and migration drafted.
+- [ ] Validate migration in staging (row counts, FTS count, test queries, existing checkpoints).
+- [ ] Implement source registry access and safe adapter dispatch.
+- [ ] Refactor harvest state/run APIs to source ID.
+- [ ] Add Atom/RSS generic feed adapter behavior and verified Wiki source configuration.
+- [ ] Add source/content-type filtering to MCP search and latest results.
+- [ ] Expand tests for multiple source IDs, disabled sources, invalid endpoints, checkpoint isolation, deduplication, priority, and failures.
+- [ ] Deploy to staging and verify; production remains gated.
+
