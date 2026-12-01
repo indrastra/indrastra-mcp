@@ -109,6 +109,36 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 
 See [multi-source registry design](multi-source.md).
 
+## Phase 7 — Registration, authentication, and API-token portal
+
+**Planned portal:** `mcp.indrastra.com` (subject to final routing and deployment configuration).
+
+- [ ] Design and implement registration form: full name, company email, organization (optional), access purpose, and terms/privacy acceptance.
+- [ ] Require email verification before account activation and token issuance.
+- [ ] Implement secure authentication and account/session management.
+- [ ] Issue API tokens only after email verification; display newly issued token only once.
+- [ ] Store token hashes (never plaintext token values) server-side.
+- [ ] Implement token revocation and regeneration.
+- [ ] Provide a user dashboard for token status, usage, and basic account controls.
+- [ ] Establish initial tiers, quotas, rate limits, and review rules for institutional/partner access.
+- [ ] Add registration, verification, token issuance/revocation, and abuse/security audit events with defined retention.
+- [ ] Add security review, tests, abuse controls, and staging acceptance before launch.
+
+### Transactional email integration — ZeptoMail (Zoho CPaaS)
+
+**Initiation trigger:** Start ZeptoMail configuration when Phase 7 registration/authentication/API-token portal development enters active implementation. Do not set up credentials prematurely.
+
+- [ ] Create a dedicated ZeptoMail Agent for IndraStra MCP.
+- [ ] Confirm sender-domain authentication and required SPF/DKIM configuration.
+- [ ] Select and verify transactional sender identity (proposed: `mcp@indrastra.com`).
+- [ ] Generate ZeptoMail API credentials.
+- [ ] Store API credentials as Cloudflare Worker secrets (never commit credentials).
+- [ ] Integrate ZeptoMail API into the Worker.
+- [ ] Create and test templates for email verification, registration confirmation, token issuance, token regeneration/revocation, quota alerts, and security notifications.
+- [ ] Test delivery, error handling, retries, and operational logs.
+
+A project milestone watch is configured to notify the project owner when registration portal development is first confirmed to have begun. The notification should include evidence and indicate that ZeptoMail setup can be initiated.
+
 ## Later enhancements
 
 - Optional ARK identifier and resolver URL integration after the IndraStra ID resolver API is stable.
