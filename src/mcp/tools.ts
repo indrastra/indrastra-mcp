@@ -11,6 +11,8 @@ type ArticleRow = {
   url: string;
   categories_json: string;
   source: string;
+  source_id?: string;
+  content_type?: string;
 };
 
 function serializeArticle(row: ArticleRow) {
@@ -33,6 +35,8 @@ function serializeArticle(row: ArticleRow) {
     url: row.url,
     categories,
     source: row.source,
+    source_id: row.source_id ?? null,
+    content_type: row.content_type ?? null,
   };
 }
 
@@ -69,10 +73,7 @@ export function registerTools(server: McpServer, env: Env): void {
             index_ready: indexReady,
             fts_ready: indexReady,
             indexed_article_count: articleCount,
-            sources: {
-              atom: env.ATOM_FEED_URL ?? "https://www.indrastra.com/feeds/posts/default?alt=atom",
-              oai_pmh: env.OAI_PMH_BASE_URL ?? "https://oai.indrastra.com/",
-            },
+            sources: await env.DB.prepare("SELECT source_id, name, source_type, content_type, enabled FROM sources ORDER BY priority, source_id").all(),
             note: "A ready index only confirms that the article table is accessible. Feed synchronization and production deployment are tracked separately.",
           }, null, 2),
         }],
@@ -87,9 +88,11 @@ export function registerTools(server: McpServer, env: Env): void {
       inputSchema: z.object({
         query: z.string().trim().min(2).max(200).describe("Keywords or a research question to search in IndraStra publications."),
         limit: z.number().int().min(1).max(20).default(5),
+        source_id: z.string().trim().min(1).max(100).optional().describe("Filter by registered source ID."),
+        content_type: z.string().trim().min(1).max(100).optional().describe("Filter by content type, such as article or wiki-page."),
       }),
     },
-    async ({ query, limit }) => {
+    async ({ query, limit, source_id, content_type }) => {
       const tokens = (query.match(/[A-Za-z0-9][A-Za-z0-9'-]{1,}/g) ?? []).slice(0, 12);
       if (!tokens.length) {
         return {
@@ -100,20 +103,28 @@ export function registerTools(server: McpServer, env: Env): void {
         };
       }
       const matchQuery = tokens.map((token) => `"${token.replace(/"/g, '""')}"`).join(" OR ");
+      const filters: string[] = [];
+      const bindings: (string | number)[] = [matchQuery];
+      if (source_id) { filters.push("a.source_id = ?"); bindings.push(source_id); }
+      if (content_type) { filters.push("a.content_type = ?"); bindings.push(content_type); }
+      const where = filters.length ? ` AND ${filters.join(" AND ")}` : "";
+      bindings.push(limit);
       const { results } = await env.DB.prepare(
-        `SELECT a.id, a.title, a.author, a.publication_date, a.abstract, a.url, a.categories_json, a.source
+        `SELECT a.id, a.title, a.author, a.publication_date, a.abstract, a.url, a.categories_json, a.source, a.source_id, a.content_type
          FROM articles_fts
          JOIN articles AS a ON a.rowid = articles_fts.rowid
-         WHERE articles_fts MATCH ?
+         WHERE articles_fts MATCH ?${where}
          ORDER BY bm25(articles_fts, 5.0, 2.0, 1.0, 0.5)
          LIMIT ?`,
-      ).bind(matchQuery, limit).all<ArticleRow>();
+      ).bind(...bindings).all<ArticleRow>();
 
       return {
         content: [{
           type: "text",
           text: JSON.stringify({
             query,
+            source_id: source_id ?? null,
+            content_type: content_type ?? null,
             result_count: results.length,
             results: results.map(serializeArticle),
             message: results.length ? undefined : "No matching IndraStra publications were found in the indexed catalogue.",
@@ -165,20 +176,28 @@ export function registerTools(server: McpServer, env: Env): void {
       description: "List the latest indexed IndraStra publications with canonical URLs and available metadata.",
       inputSchema: z.object({
         limit: z.number().int().min(1).max(20).default(10),
+        source_id: z.string().trim().min(1).max(100).optional(),
+        content_type: z.string().trim().min(1).max(100).optional(),
       }),
     },
-    async ({ limit }) => {
+    async ({ limit, source_id, content_type }) => {
+      const conditions: string[] = [];
+      const bindings: (string | number)[] = [];
+      if (source_id) { conditions.push("source_id = ?"); bindings.push(source_id); }
+      if (content_type) { conditions.push("content_type = ?"); bindings.push(content_type); }
+      const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+      bindings.push(limit);
       const { results } = await env.DB.prepare(
-        `SELECT id, title, author, publication_date, abstract, url, categories_json, source
-         FROM articles
+        `SELECT id, title, author, publication_date, abstract, url, categories_json, source, source_id, content_type
+         FROM articles ${where}
          ORDER BY COALESCE(publication_date, updated_date) DESC
          LIMIT ?`,
-      ).bind(limit).all<ArticleRow>();
+      ).bind(...bindings).all<ArticleRow>();
 
       return {
         content: [{
           type: "text",
-          text: JSON.stringify({ result_count: results.length, results: results.map(serializeArticle) }, null, 2),
+          text: JSON.stringify({ source_id: source_id ?? null, content_type: content_type ?? null, result_count: results.length, results: results.map(serializeArticle) }, null, 2),
         }],
       };
     },
