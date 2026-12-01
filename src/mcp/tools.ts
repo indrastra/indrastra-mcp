@@ -50,6 +50,7 @@ export function registerTools(server: McpServer, env: Env): void {
     async () => {
       let indexReady = false;
       let articleCount = 0;
+      let registrySources: unknown[] = [];
       try {
         const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM articles").first<{ count: number }>();
         const fts = await env.DB.prepare("SELECT COUNT(*) AS count FROM articles_fts").first<{ count: number }>();
@@ -57,6 +58,8 @@ export function registerTools(server: McpServer, env: Env): void {
           indexReady = true;
           articleCount = Number(row.count ?? 0);
         }
+        const sourceRows = await env.DB.prepare("SELECT source_id, name, source_type, content_type, enabled FROM sources ORDER BY priority, source_id").all();
+        registrySources = sourceRows.results;
       } catch {
         // The D1 binding may exist before the initial migration has been applied.
       }
@@ -73,7 +76,7 @@ export function registerTools(server: McpServer, env: Env): void {
             index_ready: indexReady,
             fts_ready: indexReady,
             indexed_article_count: articleCount,
-            sources: await env.DB.prepare("SELECT source_id, name, source_type, content_type, enabled FROM sources ORDER BY priority, source_id").all(),
+            sources: registrySources,
             note: "A ready index only confirms that the article table is accessible. Feed synchronization and production deployment are tracked separately.",
           }, null, 2),
         }],
