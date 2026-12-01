@@ -1,6 +1,7 @@
 import type { Env } from "../utils/env";
 import { parseAtomFeed, parseFeed, type NormalizedArticle } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
+import { shouldReplaceSource } from "./registry";
 import { htmlToText } from "./xml";
 
 const ATOM_PAGE_SIZE = 50;
@@ -39,15 +40,24 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
     `SELECT url, content_hash, source, source_id FROM articles WHERE url IN (${placeholders})`,
   ).bind(...urls).all<{ url: string; content_hash: string | null; source: "atom" | "rss" | "oai-pmh"; source_id: string }>();
   const existingByUrl = new Map(existingResult.results.map((row) => [row.url, row]));
+  const sourcePriorities = await env.DB.prepare("SELECT source_id, priority FROM sources").all<{ source_id: string; priority: number }>();
+  const priorityBySourceId = new Map(sourcePriorities.results.map((row) => [row.source_id, Number(row.priority)]));
 
   const statements = [];
   for (const article of articles) {
     const existing = existingByUrl.get(article.url);
     const hash = await articleHash(article);
 
-    // Atom is the richer primary source. Never allow OAI metadata to downgrade
-    // an existing Atom record; OAI is used to populate records before Atom arrives.
+    // Atom/RSS are richer than OAI-PMH. Additionally, registry priority
+    // governs source conflicts: lower numeric priority wins; same-source refreshes pass.
     if ((existing?.source === "atom" || existing?.source === "rss") && article.source === "oai-pmh") {
+      counts.unchanged++;
+      continue;
+    }
+    const incomingSourceId = article.source_id ?? (article.source === "oai-pmh" ? "indrastra-oai" : "indrastra-blog");
+    const existingPriority = existing ? (priorityBySourceId.get(existing.source_id) ?? 1000) : 1000;
+    const incomingPriority = priorityBySourceId.get(incomingSourceId) ?? 1000;
+    if (existing && !shouldReplaceSource(existing.source_id, incomingSourceId, existingPriority, incomingPriority)) {
       counts.unchanged++;
       continue;
     }
@@ -60,7 +70,7 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
     if (existing) counts.updated++;
     else counts.added++;
 
-    const sourceId = article.source_id ?? (article.source === "oai-pmh" ? "indrastra-oai" : "indrastra-blog");
+    const sourceId = incomingSourceId;
     statements.push(env.DB.prepare(
       `INSERT INTO articles
         (id, source, source_id, content_type, source_identifier, title, author, publication_date, updated_date, abstract, content, url, categories_json, ark_identifier, source_datestamp, last_harvested, content_hash)
