@@ -76,8 +76,11 @@ function revisionContent(revision: MediaWikiRevision | undefined): string | null
 export async function enrichWikiPages(articles: NormalizedArticle[]): Promise<NormalizedArticle[]> {
   const results = new Map<string, NormalizedArticle>();
   const candidates = articles.filter((article) => article.content_type === "wiki-page" && article.source_identifier);
+  const batches: NormalizedArticle[][] = [];
   for (let offset = 0; offset < candidates.length; offset += MAX_TITLES_PER_REQUEST) {
-    const batch = candidates.slice(offset, offset + MAX_TITLES_PER_REQUEST);
+    batches.push(candidates.slice(offset, offset + MAX_TITLES_PER_REQUEST));
+  }
+  const responses = await Promise.all(batches.map(async (batch) => {
     const url = new URL(WIKI_API);
     url.searchParams.set("action", "query");
     url.searchParams.set("prop", "revisions");
@@ -90,6 +93,9 @@ export async function enrichWikiPages(articles: NormalizedArticle[]): Promise<No
     if (response.error) throw new Error(`MediaWiki API ${response.error.code ?? "error"}: ${response.error.info ?? "request failed"}`);
     const pages = response.query?.pages;
     if (!Array.isArray(pages)) throw new Error("MediaWiki API response did not contain page results.");
+    return { batch, pages };
+  }));
+  for (const { batch, pages } of responses) {
     for (const page of pages) {
       if (page.missing || !page.title) continue;
       const revision = page.revisions?.[0];
