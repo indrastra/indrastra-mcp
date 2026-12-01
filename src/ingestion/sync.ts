@@ -272,3 +272,104 @@ export async function harvestOaiPmh(env: Env): Promise<{ seen: number; added: nu
     throw error;
   }
 }
+
+const MAX_REGISTRY_FEED_BYTES = 1_000_000;
+const MAX_REGISTRY_FEED_PAGES = 8;
+const REGISTRY_ALLOWED_HOSTS = new Set(["www.indrastra.com", "indrastra.com", "wiki.indrastra.com", "oai.indrastra.com"]);
+
+async function fetchRegistryFeed(urlValue: string): Promise<string> {
+  const url = new URL(urlValue);
+  if (url.protocol !== "https:" || !REGISTRY_ALLOWED_HOSTS.has(url.hostname) || url.username || url.password) {
+    throw new Error("Rejected registry endpoint: HTTPS and an approved IndraStra host are required.");
+  }
+  const response = await fetch(url.toString(), {
+    headers: { Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    redirect: "error",
+  });
+  if (!response.ok) throw new Error(`Registry feed HTTP ${response.status}`);
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!/(xml|rss|atom)/i.test(contentType)) throw new Error("Registry endpoint returned an unexpected content type.");
+  const declaredSize = Number(response.headers.get("content-length") ?? "0");
+  if (declaredSize > MAX_REGISTRY_FEED_BYTES) throw new Error("Registry feed exceeds the 1 MB response limit.");
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Registry feed response has no readable body.");
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_REGISTRY_FEED_BYTES) {
+        await reader.cancel();
+        throw new Error("Registry feed exceeds the 1 MB response limit.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(merged);
+}
+
+async function getRegistryCheckpoint(env: Env, sourceType: "atom" | "rss", sourceId: string): Promise<string | null> {
+  const row = await env.DB.prepare("SELECT checkpoint FROM harvest_state WHERE source = ? AND source_id = ?")
+    .bind(sourceType, sourceId).first<{ checkpoint: string | null }>();
+  return row?.checkpoint ?? null;
+}
+
+async function setRegistryCheckpoint(env: Env, sourceType: "atom" | "rss", sourceId: string, checkpoint: string | null): Promise<void> {
+  const now = new Date().toISOString();
+  await env.DB.prepare("INSERT INTO harvest_state (source, source_id, checkpoint, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET checkpoint = excluded.checkpoint, updated_at = excluded.updated_at")
+    .bind(sourceType, sourceId, checkpoint, now).run();
+}
+
+export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType: "atom" | "rss", endpointUrl: string, contentType: string): Promise<{ seen: number; added: number; updated: number; unchanged: number; pages: number; checkpoint: string | null }> {
+  const run = await env.DB.prepare("INSERT INTO harvest_runs (source, source_id, started_at, status) VALUES (?, ?, ?, 'running')")
+    .bind(sourceType, sourceId, new Date().toISOString()).run();
+  const runId = Number(run.meta.last_row_id);
+  const counts: Counts = { seen: 0, added: 0, updated: 0, unchanged: 0 };
+  const visited = new Set<string>();
+  let pages = 0;
+  let checkpoint: string | null = null;
+  try {
+    const first = await fetchRegistryFeed(endpointUrl);
+    const firstPage = parseFeed(first, { sourceId, contentType });
+    mergeCounts(counts, await upsertArticlesBatch(env, firstPage.articles));
+    pages = 1;
+    if (sourceType === "atom") {
+      const previous = await getRegistryCheckpoint(env, sourceType, sourceId);
+      let nextUrl = previous === ARCHIVE_COMPLETE ? null : (previous || firstPage.nextUrl);
+      while (nextUrl && pages < MAX_REGISTRY_FEED_PAGES && !visited.has(nextUrl)) {
+        const parsedNext = new URL(nextUrl);
+        if (parsedNext.protocol !== "https:" || !REGISTRY_ALLOWED_HOSTS.has(parsedNext.hostname)) throw new Error("Feed pagination URL rejected by endpoint security policy.");
+        visited.add(nextUrl);
+        const xml = await fetchRegistryFeed(nextUrl);
+        const page = parseFeed(xml, { sourceId, contentType });
+        mergeCounts(counts, await upsertArticlesBatch(env, page.articles));
+        pages++;
+        nextUrl = page.nextUrl;
+        checkpoint = nextUrl ?? ARCHIVE_COMPLETE;
+        await setRegistryCheckpoint(env, sourceType, sourceId, checkpoint);
+      }
+      if (previous === ARCHIVE_COMPLETE) checkpoint = ARCHIVE_COMPLETE;
+      else if (!nextUrl && checkpoint === null) checkpoint = ARCHIVE_COMPLETE;
+      await setRegistryCheckpoint(env, sourceType, sourceId, checkpoint);
+    }
+    const status = "success";
+    const now = new Date().toISOString();
+    await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status=?, records_seen=?, records_added=?, records_updated=? WHERE id=?")
+      .bind(now, status, counts.seen, counts.added, counts.updated, runId).run();
+    await env.DB.prepare("INSERT INTO harvest_state (source, source_id, last_success_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET last_success_at=excluded.last_success_at, updated_at=excluded.updated_at")
+      .bind(sourceType, sourceId, now, now).run();
+    return { ...counts, pages, checkpoint: checkpoint === ARCHIVE_COMPLETE ? null : checkpoint };
+  } catch (error) {
+    await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status='failed', records_seen=?, records_added=?, records_updated=?, error_message=? WHERE id=?")
+      .bind(new Date().toISOString(), counts.seen, counts.added, counts.updated, String(error).slice(0,1000), runId).run();
+    throw error;
+  }
+}
