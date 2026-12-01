@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { harvestRegisteredSources } from "./dispatch";
 
-const listRegisteredSources = vi.fn();
-const harvestAtom = vi.fn();
-const harvestRegistryFeed = vi.fn();
-const harvestRegistryOaiPmh = vi.fn();
+const { listRegisteredSources, harvestAtom, harvestRegistryFeed, harvestRegistryOaiPmh } = vi.hoisted(() => ({\n  listRegisteredSources: vi.fn(),\n  harvestAtom: vi.fn(),\n  harvestRegistryFeed: vi.fn(),\n  harvestRegistryOaiPmh: vi.fn(),\n}));
 
 vi.mock("./registry", () => ({ listRegisteredSources: (...args: unknown[]) => listRegisteredSources(...args) }));
 vi.mock("./sync", () => ({
