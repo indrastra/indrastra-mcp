@@ -373,3 +373,97 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
     throw error;
   }
 }
+
+const MAX_REGISTRY_OAI_PAGES = 100;
+
+async function fetchRegistryOai(endpointUrl: string): Promise<string> {
+  const url = new URL(endpointUrl);
+  if (url.protocol !== "https:" || !REGISTRY_ALLOWED_HOSTS.has(url.hostname) || url.username || url.password) {
+    throw new Error("Rejected registry OAI-PMH endpoint: HTTPS and an approved IndraStra host are required.");
+  }
+  const response = await fetch(url.toString(), {
+    headers: { Accept: "application/xml, text/xml;q=0.9" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    redirect: "error",
+  });
+  if (!response.ok) throw new Error(`Registry OAI-PMH HTTP ${response.status}`);
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!/(xml|oai)/i.test(contentType)) throw new Error("Registry OAI-PMH endpoint returned an unexpected content type.");
+  const declaredSize = Number(response.headers.get("content-length") ?? "0");
+  if (declaredSize > MAX_REGISTRY_FEED_BYTES) throw new Error("Registry OAI-PMH response exceeds the 1 MB limit.");
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Registry OAI-PMH response has no readable body.");
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_REGISTRY_FEED_BYTES) { await reader.cancel(); throw new Error("Registry OAI-PMH response exceeds the 1 MB limit."); }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(merged);
+}
+
+async function getRegistryOaiCheckpoint(env: Env, sourceId: string): Promise<string | null> {
+  const row = await env.DB.prepare("SELECT checkpoint FROM harvest_state WHERE source = 'oai-pmh' AND source_id = ?")
+    .bind(sourceId).first<{ checkpoint: string | null }>();
+  return row?.checkpoint ?? null;
+}
+
+async function setRegistryOaiCheckpoint(env: Env, sourceId: string, checkpoint: string | null): Promise<void> {
+  const now = new Date().toISOString();
+  await env.DB.prepare("INSERT INTO harvest_state (source, source_id, checkpoint, updated_at) VALUES ('oai-pmh', ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET checkpoint=excluded.checkpoint, updated_at=excluded.updated_at")
+    .bind(sourceId, checkpoint, now).run();
+}
+
+
+export async function harvestRegistryOaiPmh(env: Env, sourceId: string, endpointUrl: string, contentType: string): Promise<{ seen: number; added: number; updated: number; unchanged: number; pages: number }> {
+  const run = await env.DB.prepare("INSERT INTO harvest_runs (source, source_id, started_at, status) VALUES ('oai-pmh', ?, ?, 'running')")
+    .bind(sourceId, new Date().toISOString()).run();
+  const runId = Number(run.meta.last_row_id);
+  const counts: Counts = { seen: 0, added: 0, updated: 0, unchanged: 0 };
+  let pages = 0;
+  try {
+    const priorToken = await getRegistryOaiCheckpoint(env, sourceId);
+    let token: string | null = priorToken;
+    let url = new URL(endpointUrl);
+    if (token) {
+      url.search = "";
+      url.searchParams.set("verb", "ListRecords");
+      url.searchParams.set("resumptionToken", token);
+    } else {
+      url.searchParams.set("verb", "ListRecords");
+      url.searchParams.set("metadataPrefix", "oai_dc");
+    }
+    while (pages < MAX_REGISTRY_OAI_PAGES) {
+      const xml = await fetchRegistryOai(url.toString());
+      const page = parseOaiPmh(xml, { sourceId, contentType });
+      if (page.error) throw new Error(`OAI-PMH returned ${page.error}`);
+      mergeCounts(counts, await upsertArticlesBatch(env, page.articles));
+      pages++;
+      token = page.resumptionToken;
+      await setRegistryOaiCheckpoint(env, sourceId, token);
+      if (!token) break;
+      url = new URL(endpointUrl);
+      url.search = "";
+      url.searchParams.set("verb", "ListRecords");
+      url.searchParams.set("resumptionToken", token);
+    }
+    const now = new Date().toISOString();
+    await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status=?, records_seen=?, records_added=?, records_updated=? WHERE id=?")
+      .bind(now, "success", counts.seen, counts.added, counts.updated, runId).run();
+    await env.DB.prepare("INSERT INTO harvest_state (source, source_id, last_success_at, updated_at) VALUES ('oai-pmh', ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET last_success_at=excluded.last_success_at, updated_at=excluded.updated_at")
+      .bind(sourceId, now, now).run();
+    return { ...counts, pages };
+  } catch (error) {
+    await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status='failed', records_seen=?, records_added=?, records_updated=?, error_message=? WHERE id=?")
+      .bind(new Date().toISOString(), counts.seen, counts.added, counts.updated, String(error).slice(0,1000), runId).run();
+    throw error;
+  }
+}
