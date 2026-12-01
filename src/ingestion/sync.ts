@@ -36,8 +36,8 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
   const urls = articles.map((article) => article.url);
   const placeholders = urls.map(() => "?").join(",");
   const existingResult = await env.DB.prepare(
-    `SELECT url, content_hash, source FROM articles WHERE url IN (${placeholders})`,
-  ).bind(...urls).all<{ url: string; content_hash: string | null; source: "atom" | "oai-pmh" }>();
+    `SELECT url, content_hash, source, source_id FROM articles WHERE url IN (${placeholders})`,
+  ).bind(...urls).all<{ url: string; content_hash: string | null; source: "atom" | "oai-pmh"; source_id: string }>();
   const existingByUrl = new Map(existingResult.results.map((row) => [row.url, row]));
 
   const statements = [];
@@ -60,12 +60,14 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
     if (existing) counts.updated++;
     else counts.added++;
 
+    const sourceId = article.source === "atom" ? "indrastra-blog" : "indrastra-oai";
     statements.push(env.DB.prepare(
       `INSERT INTO articles
-        (id, source, source_identifier, title, author, publication_date, updated_date, abstract, content, url, categories_json, ark_identifier, source_datestamp, last_harvested, content_hash)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, source, source_id, content_type, source_identifier, title, author, publication_date, updated_date, abstract, content, url, categories_json, ark_identifier, source_datestamp, last_harvested, content_hash)
+       VALUES (?, ?, ?, 'article', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(url) DO UPDATE SET
          source = CASE WHEN articles.source = 'atom' THEN 'atom' ELSE excluded.source END,
+         source_id = CASE WHEN articles.source = 'atom' THEN articles.source_id ELSE excluded.source_id END,
          source_identifier = CASE WHEN articles.source = 'atom' AND excluded.source = 'oai-pmh' THEN articles.source_identifier ELSE COALESCE(excluded.source_identifier, articles.source_identifier) END,
          title = excluded.title,
          author = COALESCE(excluded.author, articles.author),
@@ -80,6 +82,7 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
     ).bind(
       await hashContent(article.url),
       article.source,
+      sourceId,
       article.source_identifier,
       article.title,
       article.author,
