@@ -45,10 +45,10 @@ Migration 0003 preserves article row IDs and existing harvested records, maps le
 - [x] Add registry schema and expose registered source summaries through `server_status` (requires migration).
 - [x] Implement source registry access layer; harvesting dispatch remains pending.
 - [x] Refactor existing Atom/OAI harvest run and state writes to carry stable source IDs.
-- [ ] Generalize harvest execution to iterate enabled registry sources.
+- [x] Add registry-driven harvest dispatch for enabled sources; dispatch currently supports only the two validated legacy source IDs.
 - [x] Add generic Atom/RSS parsing and tests; harvesting dispatch and verified Wiki source configuration remain pending.
 - [x] Add optional source ID and content-type filters to `search_indrastra` and `get_latest_articles`.
-- [ ] Add source metadata/content-type normalization for new adapters.
+- [ ] Add source metadata/content-type normalization for new adapters and endpoint-configurable adapter implementations.
 - [ ] Expand tests for multiple source IDs, disabled sources, invalid endpoints, checkpoint isolation, deduplication, priority, and failures.
 - [ ] Deploy to staging and verify; production remains gated.
 
