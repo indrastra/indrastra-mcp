@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import type { Env } from "./utils/env";
 import { registerTools } from "./mcp/tools";
-import { harvestAtom, harvestOaiPmh } from "./ingestion/sync";
+import { harvestRegisteredSources } from "./ingestion/dispatch";
 
 function createServer(env: Env): McpServer {
   const server = new McpServer({
@@ -59,19 +59,7 @@ export default {
 
       const startedAt = new Date().toISOString();
       ctx.waitUntil((async () => {
-        const results: Record<string, unknown> = {};
-        try {
-          results.atom = await harvestAtom(env);
-        } catch (error) {
-          results.atom = { status: "failed", error: String(error) };
-          console.error(JSON.stringify({ event: "manual_atom_harvest_failed", error: String(error) }));
-        }
-        try {
-          results.oai_pmh = await harvestOaiPmh(env);
-        } catch (error) {
-          results.oai_pmh = { status: "failed", error: String(error) };
-          console.error(JSON.stringify({ event: "manual_oai_pmh_harvest_failed", error: String(error) }));
-        }
+        const results = await harvestRegisteredSources(env);
         console.log(JSON.stringify({
           event: "manual_staging_harvest_completed",
           startedAt,
@@ -100,20 +88,7 @@ export default {
       const startedAt = new Date().toISOString();
       console.log(JSON.stringify({ event: "scheduled_harvest_started", scheduledTime: controller.scheduledTime, cron: controller.cron }));
 
-      const results: Record<string, unknown> = {};
-      try {
-        results.atom = await harvestAtom(env);
-      } catch (error) {
-        results.atom = { status: "failed", error: String(error) };
-        console.error(JSON.stringify({ event: "atom_harvest_failed", error: String(error) }));
-      }
-
-      try {
-        results.oai_pmh = await harvestOaiPmh(env);
-      } catch (error) {
-        results.oai_pmh = { status: "failed", error: String(error) };
-        console.error(JSON.stringify({ event: "oai_pmh_harvest_failed", error: String(error) }));
-      }
+      const results = await harvestRegisteredSources(env);
 
       console.log(JSON.stringify({ event: "scheduled_harvest_completed", startedAt, completedAt: new Date().toISOString(), results }));
     })());
