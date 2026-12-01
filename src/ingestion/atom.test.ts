@@ -29,6 +29,8 @@ describe("multi-format feed parser", () => {
     expect(result.articles[0].url).toBe("https://wiki.indrastra.com/index.php?title=IndraStra+MCP");
     expect(result.articles[0].source_identifier).toBe("IndraStra MCP");
     expect(result.articles[0].content_type).toBe("wiki-page");
+    expect(result.articles[0].content).toBeNull();
+    expect(result.articles[0].abstract).toBe("Updated page content");
   });
 
   it("rejects unrecognized XML", () => {
