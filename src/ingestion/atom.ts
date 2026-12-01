@@ -69,7 +69,10 @@ function parseAtom(feed: Record<string, unknown>, options: FeedParseOptions): Pa
     const url = linkHref(entry.link, "alternate") ?? linkHref(entry.link);
     if (!title || !url) continue;
     const authorObject = (entry.author ?? {}) as Record<string, unknown>;
-    const content = textValue(entry.content) ?? textValue(entry.summary);
+    const isWikiPage = options.contentType === "wiki-page" && options.sourceId === "wiki-indrastra";
+    // RecentChanges summaries are edit summaries, not page content. Do not index them
+    // as full article content; the source stays disabled until page-content enrichment.
+    const content = isWikiPage ? null : (textValue(entry.content) ?? textValue(entry.summary));
     const published = textValue(entry.published);
     const updated = textValue(entry.updated);
     const excerpt = htmlToText(content).slice(0, 1200);
@@ -79,7 +82,6 @@ function parseAtom(feed: Record<string, unknown>, options: FeedParseOptions): Pa
     // MediaWiki RecentChanges Atom entries link to revision diffs, not stable page URLs.
     // For wiki-page sources, normalize identity to the canonical page URL so revisions
     // update one page record instead of creating one record per edit.
-    const isWikiPage = options.contentType === "wiki-page" && options.sourceId === "wiki-indrastra";
     const canonicalUrl = isWikiPage
       ? (() => {
           const pageUrl = new URL("https://wiki.indrastra.com/index.php");
