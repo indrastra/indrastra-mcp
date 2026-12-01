@@ -52,7 +52,7 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
       continue;
     }
 
-    if (existing && existing.content_hash === hash && existing.source === article.source) {
+    if (existing && existing.content_hash === hash && existing.source === article.source && existing.source_id === (article.source === "atom" ? "indrastra-blog" : "indrastra-oai")) {
       counts.unchanged++;
       continue;
     }
