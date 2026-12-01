@@ -59,6 +59,9 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Verify initial article records and FTS index counts.
 - [ ] Verify first automatic scheduled harvest and repeat-harvest idempotency.
 - [ ] Complete staging MCP protocol acceptance tests.
+- [x] Implement public root landing page with source coverage, refresh intervals, security, limitations, support, docs and GitHub links.
+- [x] Add JSON health endpoint at `/health`.
+- [ ] Verify landing page and health endpoint on staging after approved deployment.
 - [ ] Add observability and rate limiting.
 - [ ] Configure production custom domain `mcp.indrastra.com`.
 - [ ] Deploy production and publish a versioned release.
