@@ -35,17 +35,20 @@ The Wiki endpoint is a candidate configuration only. Validate it against the liv
 
 ## Migration safety
 
-Migration 0003 preserves article row IDs and existing harvested records, maps legacy Atom/OAI source values to stable source IDs, rebuilds FTS5 maintenance triggers, and rebuilds the search index. Apply and verify the migration in staging first. Do not apply to production before a staging migration check confirms row counts, FTS parity, search behavior, and harvest-state preservation.
+Migration 0003 preserves article row IDs and existing harvested records, maps legacy Atom/OAI source values to stable source IDs, adds content type, recreates the external-content FTS5 table against the new articles table, restores maintenance triggers, and rebuilds the search index. It has not yet been applied or verified against staging. Apply and verify the migration in staging first. Do not apply to production before a staging migration check confirms row counts, FTS parity, search behavior, and harvest-state preservation.
 
 ## Implementation milestones
 
 - [x] Branch created for feature work; default branch and production resources remain unchanged.
 - [x] Registry schema and migration drafted.
 - [ ] Validate migration in staging (row counts, FTS count, test queries, existing checkpoints).
+- [x] Add registry schema and expose registered source summaries through `server_status` (requires migration).
 - [ ] Implement source registry access and safe adapter dispatch.
-- [ ] Refactor harvest state/run APIs to source ID.
+- [x] Refactor existing Atom/OAI harvest run and state writes to carry stable source IDs.
+- [ ] Generalize harvest execution to iterate enabled registry sources.
 - [ ] Add Atom/RSS generic feed adapter behavior and verified Wiki source configuration.
-- [ ] Add source/content-type filtering to MCP search and latest results.
+- [x] Add optional source ID and content-type filters to `search_indrastra` and `get_latest_articles`.
+- [ ] Add source metadata/content-type normalization for new adapters.
 - [ ] Expand tests for multiple source IDs, disabled sources, invalid endpoints, checkpoint isolation, deduplication, priority, and failures.
 - [ ] Deploy to staging and verify; production remains gated.
 
