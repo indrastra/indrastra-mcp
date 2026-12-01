@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { harvestRegisteredSources } from "./dispatch";
+import type { Env } from "../utils/env";
 
 const { listRegisteredSources, harvestAtom, harvestRegistryFeed, harvestRegistryOaiPmh } = vi.hoisted(() => ({
   listRegisteredSources: vi.fn(),
@@ -15,7 +16,7 @@ vi.mock("./sync", () => ({
   harvestRegistryOaiPmh: (...args: unknown[]) => harvestRegistryOaiPmh(...args),
 }));
 
-const env = { DB: {} } as never;
+const env = { DB: {} } as unknown as Env;
 
 describe("registry harvest dispatcher", () => {
   beforeEach(() => {
