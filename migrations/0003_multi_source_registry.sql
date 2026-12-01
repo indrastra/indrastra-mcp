@@ -6,6 +6,12 @@ DROP TRIGGER IF EXISTS articles_fts_insert;
 DROP TRIGGER IF EXISTS articles_fts_delete;
 DROP TRIGGER IF EXISTS articles_fts_update;
 DROP TABLE IF EXISTS articles_fts;
+-- Drop legacy indexes before table renames so their names are available to the new tables.
+DROP INDEX IF EXISTS idx_articles_publication_date;
+DROP INDEX IF EXISTS idx_articles_source;
+DROP INDEX IF EXISTS idx_articles_title;
+DROP INDEX IF EXISTS idx_articles_source_identifier;
+DROP INDEX IF EXISTS idx_harvest_runs_source_started;
 
 CREATE TABLE sources (
   source_id TEXT PRIMARY KEY,
