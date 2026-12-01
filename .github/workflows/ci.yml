@@ -18,3 +18,5 @@ jobs:
       - run: npx wrangler types
       - run: npx tsc --noEmit
       - run: npx vitest run
+      - name: Validate D1 migration against disposable SQLite fixture
+        run: python3 tests/migration_validation.py
