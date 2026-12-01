@@ -1,6 +1,6 @@
 import type { Env } from "../utils/env";
 import { listRegisteredSources } from "./registry";
-import { harvestAtom, harvestOaiPmh } from "./sync";
+import { harvestAtom, harvestOaiPmh, harvestRegistryFeed } from "./sync";
 
 export type RegistryHarvestResult = {
   status: "success" | "failed" | "skipped";
@@ -26,6 +26,8 @@ export async function harvestRegisteredSources(env: Env): Promise<Record<string,
         results[key] = { status: "success", source_id: key, source_type: source.source_type, result: await harvestAtom(env) };
       } else if (source.source_type === "oai-pmh" && source.source_id === "indrastra-oai") {
         results[key] = { status: "success", source_id: key, source_type: source.source_type, result: await harvestOaiPmh(env) };
+      } else if (source.source_type === "atom" || source.source_type === "rss") {
+        results[key] = { status: "success", source_id: key, source_type: source.source_type, result: await harvestRegistryFeed(env, key, source.source_type, source.endpoint_url, source.content_type) };
       } else {
         results[key] = {
           status: "skipped",
