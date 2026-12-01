@@ -3,6 +3,7 @@ import { createMcpHandler } from "agents/mcp/server";
 import type { Env } from "./utils/env";
 import { registerTools } from "./mcp/tools";
 import { harvestRegisteredSources } from "./ingestion/dispatch";
+import { buildLandingPage, type LandingSource } from "./landing";
 
 function createServer(env: Env): McpServer {
   const server = new McpServer({
@@ -22,13 +23,36 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
-    if (url.pathname === "/" && request.method === "GET") {
+    if (url.pathname === "/health" && request.method === "GET") {
       return Response.json({
         service: env.MCP_SERVER_NAME ?? "IndraStra MCP",
         status: "available",
         mcp_endpoint: "/mcp",
         stage: env.DEPLOYMENT_STAGE ?? "development",
-        note: "Feed ingestion and deployment verification is pending for this stage.",
+      });
+    }
+
+    if (url.pathname === "/" && request.method === "GET") {
+      let sources: LandingSource[] = [];
+      try {
+        const result = await env.DB.prepare(
+          `SELECT s.source_id, s.name, s.source_type, s.enabled, s.harvest_interval_hours,
+                  s.content_type, h.last_success_at
+           FROM sources s LEFT JOIN harvest_state h ON h.source_id = s.source_id
+           ORDER BY s.priority, s.source_id`,
+        ).all<LandingSource>();
+        sources = result.results;
+      } catch (error) {
+        console.error(JSON.stringify({ event: "landing_source_registry_unavailable", error: String(error) }));
+      }
+      return new Response(buildLandingPage(env.DEPLOYMENT_STAGE ?? "development", sources), {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=300",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "strict-origin-when-cross-origin",
+          "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+        },
       });
     }
 
