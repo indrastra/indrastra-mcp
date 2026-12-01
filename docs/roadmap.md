@@ -101,7 +101,8 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 
 - [x] Replace single Atom/OAI endpoint configuration with a D1 source registry and stable source IDs.
 - [x] Add generic Atom/RSS and OAI-PMH adapter dispatch.
-- [ ] Migrate existing source/run/state rows without losing staging corpus, checkpoints, or FTS integrity.
+- [ ] Apply migration to staging after explicit approval; preserve source/run/state rows, corpus, checkpoints, and FTS integrity.
+- [x] Validate migration 0003 in disposable SQLite fixture (rowids, metadata, source/run/state mappings, FTS rebuild and triggers).
 - [x] Register Wiki@IndraStra as a candidate source; validate its feed/API endpoint before enabling (source remains disabled pending enrichment validation).
 - [ ] Add source and content-type filters to search and latest-publication tools.
 - [ ] Test independent checkpoints, source failures, disabled sources, deduplication, and content priority.
