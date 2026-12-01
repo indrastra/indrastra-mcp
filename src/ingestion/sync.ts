@@ -141,10 +141,15 @@ async function fetchXml(url: string, source: "atom" | "oai-pmh"): Promise<string
   throw lastError ?? new Error("Feed request failed after retry attempts.");
 }
 
+function stableSourceId(source: "atom" | "oai-pmh"): string {
+  return source === "atom" ? "indrastra-blog" : "indrastra-oai";
+}
+
 async function startRun(env: Env, source: "atom" | "oai-pmh"): Promise<number> {
+  const sourceId = stableSourceId(source);
   const result = await env.DB.prepare(
-    "INSERT INTO harvest_runs (source, started_at, status) VALUES (?, ?, 'running')",
-  ).bind(source, new Date().toISOString()).run();
+    "INSERT INTO harvest_runs (source, source_id, started_at, status) VALUES (?, ?, ?, 'running')",
+  ).bind(source, sourceId, new Date().toISOString()).run();
   return Number(result.meta.last_row_id);
 }
 
@@ -155,20 +160,20 @@ async function finishRun(env: Env, runId: number, source: "atom" | "oai-pmh", st
   if (status === "success") {
     const now = new Date().toISOString();
     await env.DB.prepare(
-      "INSERT INTO harvest_state (source, last_success_at, updated_at) VALUES (?, ?, ?) ON CONFLICT(source) DO UPDATE SET last_success_at = excluded.last_success_at, updated_at = excluded.updated_at",
-    ).bind(source, now, now).run();
+      "INSERT INTO harvest_state (source, source_id, last_success_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET last_success_at = excluded.last_success_at, updated_at = excluded.updated_at",
+    ).bind(source, stableSourceId(source), now, now).run();
   }
 }
 
 async function getCheckpoint(env: Env): Promise<string | null> {
-  const row = await env.DB.prepare("SELECT checkpoint FROM harvest_state WHERE source = 'atom'").first<{ checkpoint: string | null }>();
+  const row = await env.DB.prepare("SELECT checkpoint FROM harvest_state WHERE source_id = 'indrastra-blog'").first<{ checkpoint: string | null }>();
   return row?.checkpoint ?? null;
 }
 
 async function setCheckpoint(env: Env, checkpoint: string | null): Promise<void> {
   const now = new Date().toISOString();
   await env.DB.prepare(
-    "INSERT INTO harvest_state (source, checkpoint, updated_at) VALUES ('atom', ?, ?) ON CONFLICT(source) DO UPDATE SET checkpoint = excluded.checkpoint, updated_at = excluded.updated_at",
+    "INSERT INTO harvest_state (source, source_id, checkpoint, updated_at) VALUES ('atom', 'indrastra-blog', ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET checkpoint = excluded.checkpoint, updated_at = excluded.updated_at",
   ).bind(checkpoint, now).run();
 }
 
