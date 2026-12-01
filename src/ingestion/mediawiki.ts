@@ -33,7 +33,7 @@ async function fetchJson(urlValue: string): Promise<MediaWikiResponse> {
     redirect: "error",
   });
   if (!response.ok) throw new Error(`MediaWiki API HTTP ${response.status}`);
-  if (!/application\\/json/i.test(response.headers.get("content-type") ?? "")) {
+  if (!/application\/json/i.test(response.headers.get("content-type") ?? "")) {
     throw new Error("MediaWiki API returned an unexpected content type.");
   }
   const declaredSize = Number(response.headers.get("content-length") ?? "0");
