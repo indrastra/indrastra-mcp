@@ -1,6 +1,6 @@
 import type { Env } from "../utils/env";
 import { listRegisteredSources } from "./registry";
-import { harvestAtom, harvestOaiPmh, harvestRegistryFeed } from "./sync";
+import { harvestAtom, harvestOaiPmh, harvestRegistryFeed, harvestRegistryOaiPmh } from "./sync";
 
 export type RegistryHarvestResult = {
   status: "success" | "failed" | "skipped";
