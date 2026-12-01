@@ -96,7 +96,8 @@ CREATE TABLE harvest_state (
   source_id TEXT NOT NULL DEFAULT 'legacy',
   checkpoint TEXT,
   last_success_at TEXT,
-  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (source, source_id)
 );
 INSERT INTO harvest_state (source, source_id, checkpoint, last_success_at, updated_at)
 SELECT source, CASE source WHEN 'atom' THEN 'indrastra-blog' WHEN 'oai-pmh' THEN 'indrastra-oai' ELSE 'legacy' END,
