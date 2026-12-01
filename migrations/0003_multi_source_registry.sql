@@ -5,6 +5,7 @@ PRAGMA foreign_keys = OFF;
 DROP TRIGGER IF EXISTS articles_fts_insert;
 DROP TRIGGER IF EXISTS articles_fts_delete;
 DROP TRIGGER IF EXISTS articles_fts_update;
+DROP TABLE IF EXISTS articles_fts;
 
 CREATE TABLE sources (
   source_id TEXT PRIMARY KEY,
@@ -31,6 +32,7 @@ CREATE TABLE articles (
   id TEXT PRIMARY KEY,
   source TEXT NOT NULL,
   source_id TEXT NOT NULL DEFAULT 'legacy',
+  content_type TEXT NOT NULL DEFAULT 'article',
   source_identifier TEXT,
   title TEXT NOT NULL,
   author TEXT,
@@ -48,14 +50,14 @@ CREATE TABLE articles (
 );
 
 INSERT INTO articles (
-  rowid, id, source, source_id, source_identifier, title, author, publication_date,
+  rowid, id, source, source_id, content_type, source_identifier, title, author, publication_date,
   updated_date, abstract, content, url, categories_json, ark_identifier,
   source_datestamp, last_harvested, content_hash, created_at
 )
 SELECT rowid, id,
   CASE source WHEN 'atom' THEN 'atom' WHEN 'oai-pmh' THEN 'oai-pmh' ELSE source END,
   CASE source WHEN 'atom' THEN 'indrastra-blog' WHEN 'oai-pmh' THEN 'indrastra-oai' ELSE 'legacy' END,
-  source_identifier, title, author, publication_date, updated_date, abstract, content,
+  'article', source_identifier, title, author, publication_date, updated_date, abstract, content,
   url, categories_json, ark_identifier, source_datestamp, last_harvested, content_hash, created_at
 FROM articles_legacy;
 
@@ -102,6 +104,10 @@ checkpoint, last_success_at, updated_at FROM harvest_state_legacy;
 DROP TABLE harvest_state_legacy;
 CREATE INDEX IF NOT EXISTS idx_harvest_state_source_id ON harvest_state(source_id);
 
+CREATE VIRTUAL TABLE articles_fts USING fts5(
+  title, abstract, content, categories_json,
+  content='articles', content_rowid='rowid', tokenize='unicode61'
+);
 CREATE TRIGGER articles_fts_insert AFTER INSERT ON articles BEGIN
   INSERT INTO articles_fts(rowid, title, abstract, content, categories_json)
   VALUES (new.rowid, new.title, new.abstract, new.content, new.categories_json);
