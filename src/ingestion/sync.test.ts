@@ -31,3 +31,24 @@ describe("OAI-PMH parser", () => {
     expect(result.error).toBe("badVerb");
   });
 });
+
+import { parseFeed } from "./atom";
+
+describe("Generic feed parser", () => {
+  it("parses RSS and assigns registry metadata", () => {
+    const xml = `<rss version="2.0"><channel><title>Example</title><item><title>RSS article</title><link>https://example.com/rss-article</link><guid>item-1</guid><description>Summary</description><pubDate>Mon, 02 Nov 2026 00:00:00 GMT</pubDate><category>Research</category></item></channel></rss>`;
+    const page = parseFeed(xml, { sourceId: "research-feed", contentType: "report" });
+    expect(page.articles).toHaveLength(1);
+    expect(page.articles[0].source).toBe("rss");
+    expect(page.articles[0].source_id).toBe("research-feed");
+    expect(page.articles[0].content_type).toBe("report");
+    expect(page.articles[0].categories).toContain("Research");
+  });
+
+  it("parses Atom and assigns source metadata", () => {
+    const xml = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>entry-1</id><title>Wiki page</title><link rel="alternate" href="https://wiki.example.com/page"/><updated>2026-11-02</updated></entry></feed>`;
+    const page = parseFeed(xml, { sourceId: "wiki-source", contentType: "wiki-page" });
+    expect(page.articles[0].source_id).toBe("wiki-source");
+    expect(page.articles[0].content_type).toBe("wiki-page");
+  });
+});
