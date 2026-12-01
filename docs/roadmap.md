@@ -99,13 +99,14 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 
 ## Phase 6 — Multi-source ingestion (pre-production requirement)
 
-- [ ] Replace single Atom/OAI endpoint configuration with a D1 source registry and stable source IDs.
-- [ ] Add generic Atom/RSS and OAI-PMH adapter dispatch.
+- [x] Replace single Atom/OAI endpoint configuration with a D1 source registry and stable source IDs.
+- [x] Add generic Atom/RSS and OAI-PMH adapter dispatch.
 - [ ] Migrate existing source/run/state rows without losing staging corpus, checkpoints, or FTS integrity.
-- [ ] Register Wiki@IndraStra as a candidate source; validate its feed/API endpoint before enabling.
+- [x] Register Wiki@IndraStra as a candidate source; validate its feed/API endpoint before enabling (source remains disabled pending enrichment validation).
 - [ ] Add source and content-type filters to search and latest-publication tools.
 - [ ] Test independent checkpoints, source failures, disabled sources, deduplication, and content priority.
-- [ ] Keep source administration private; MCP retrieval tools remain read-only.
+- [x] Implement MediaWiki RecentChanges-to-page-content enrichment adapter; CI validation pending.
+- [x] Keep source administration private; MCP retrieval tools remain read-only.
 
 See [multi-source registry design](multi-source.md).
 
