@@ -1,5 +1,5 @@
 import type { Env } from "../utils/env";
-import { parseAtomFeed, type NormalizedArticle } from "./atom";
+import { parseAtomFeed, parseFeed, type NormalizedArticle } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
 import { htmlToText } from "./xml";
 
