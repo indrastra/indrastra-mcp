@@ -92,7 +92,7 @@ CREATE INDEX IF NOT EXISTS idx_harvest_runs_source_id_started ON harvest_runs(so
 
 ALTER TABLE harvest_state RENAME TO harvest_state_legacy;
 CREATE TABLE harvest_state (
-  source TEXT PRIMARY KEY,
+  source TEXT NOT NULL,
   source_id TEXT NOT NULL DEFAULT 'legacy',
   checkpoint TEXT,
   last_success_at TEXT,
