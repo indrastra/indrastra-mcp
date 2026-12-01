@@ -361,7 +361,6 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
       await setRegistryCheckpoint(env, sourceType, sourceId, checkpoint);
     }
     const status = "success";
-    await setRegistryOaiCheckpoint(env, sourceId, null);
     const now = new Date().toISOString();
     await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status=?, records_seen=?, records_added=?, records_updated=? WHERE id=?")
       .bind(now, status, counts.seen, counts.added, counts.updated, runId).run();
