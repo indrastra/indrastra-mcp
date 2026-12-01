@@ -53,14 +53,14 @@ describe("MediaWiki page enrichment", () => {
     expect(result[0].content).toBeNull();
   });
 
-  it("rejects untrusted MediaWiki hosts before fetching", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch");
-    await expect(enrichWikiPages([{
-      ...wikiArticle("Unsafe"),
-      url: "https://example.org/page",
-      source_identifier: "Unsafe",
-    }])).rejects.toThrow(/MediaWiki API/);
-    expect(fetchMock).not.toHaveBeenCalled();
+  it("uses the fixed approved API host and safely encodes page titles", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      query: { pages: [] },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    await enrichWikiPages([wikiArticle("Unsafe|title")]);
+    const requestUrl = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(requestUrl.hostname).toBe("wiki.indrastra.com");
+    expect(requestUrl.searchParams.get("titles")).toBe("Unsafe|title");
   });
 
   it("returns unchanged non-wiki records without network access", async () => {
