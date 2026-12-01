@@ -18,7 +18,7 @@ The Wiki endpoint is a candidate configuration only. Validate it against the liv
 
 1. **Registry:** D1 table `sources` is the authoritative list of ingestion sources.
 2. **Adapters:** Atom, RSS, and OAI-PMH adapters parse each registered source into a shared normalized record shape.
-3. **Validation:** HTTPS, host allowlisting, response type/size, and adapter-specific validation protect ingestion from unsafe or unexpected endpoints.
+3. **Validation:** HTTPS, approved IndraStra-host allowlisting, redirect rejection, XML-like content-type validation, timeout, and a 1 MB response-size cap protect registry Atom/RSS ingestion. Registry endpoints are not arbitrary URLs.
 4. **Source-aware records:** Every record stores both a normalized source type and stable `source_id`. Canonical URL remains the deduplication key.
 5. **Priority:** Richer/authoritative source data may update a record without downgrading higher-priority content. Priority is registry-managed and not inferred from feed arrival order.
 6. **Run state:** Checkpoints and run status are keyed to source IDs so feeds can be independently paused, retried, and resumed.
@@ -43,12 +43,12 @@ Migration 0003 preserves article row IDs and existing harvested records, maps le
 - [x] Registry schema and migration drafted.
 - [ ] Validate migration in staging (row counts, FTS count, test queries, existing checkpoints).
 - [x] Add registry schema and expose registered source summaries through `server_status` (requires migration).
-- [x] Implement source registry access layer; harvesting dispatch remains pending.
+- [x] Implement source registry access layer and registry-driven harvesting dispatch.
 - [x] Refactor existing Atom/OAI harvest run and state writes to carry stable source IDs.
-- [x] Add registry-driven harvest dispatch for enabled sources; dispatch currently supports only the two validated legacy source IDs.
-- [x] Add generic Atom/RSS parsing and tests; harvesting dispatch and verified Wiki source configuration remain pending.
+- [x] Add registry-driven dispatch for enabled sources, including registry-configured Atom/RSS endpoints; legacy IndraStra Blog and OAI adapters remain routed through existing functions.
+- [x] Add generic Atom/RSS parsing and registry-configured harvesting. Wiki source endpoint remains unvalidated and disabled.
 - [x] Add optional source ID and content-type filters to `search_indrastra` and `get_latest_articles`.
-- [ ] Add source metadata/content-type normalization for new adapters and endpoint-configurable adapter implementations.
+- [x] Add source metadata/content-type normalization for registry-configured Atom/RSS harvesting.\n- [ ] Make OAI-PMH adapter endpoint/source metadata registry-configurable.
 - [ ] Expand tests for multiple source IDs, disabled sources, invalid endpoints, checkpoint isolation, deduplication, priority, and failures.
 - [ ] Deploy to staging and verify; production remains gated.
 
