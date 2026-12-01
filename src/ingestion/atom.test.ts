@@ -22,6 +22,15 @@ describe("multi-format feed parser", () => {
     expect(result.articles[0].categories).toContain("Research");
   });
 
+  it("normalizes MediaWiki RecentChanges Atom revisions to stable page URLs", () => {
+    const xml = `<?xml version="1.0"?><feed><entry><id>https://wiki.indrastra.com/index.php?diff=123&amp;oldid=122</id><title>IndraStra MCP</title><link rel="alternate" href="https://wiki.indrastra.com/index.php?diff=123&amp;oldid=122"/><updated>2026-12-01T08:22:19Z</updated><summary>Updated page content</summary></entry></feed>`;
+    const result = parseFeed(xml, { sourceId: "wiki-indrastra", contentType: "wiki-page" });
+    expect(result.articles).toHaveLength(1);
+    expect(result.articles[0].url).toBe("https://wiki.indrastra.com/index.php?title=IndraStra+MCP");
+    expect(result.articles[0].source_identifier).toBe("IndraStra MCP");
+    expect(result.articles[0].content_type).toBe("wiki-page");
+  });
+
   it("rejects unrecognized XML", () => {
     expect(() => parseFeed("<unknown/>")).toThrow(/neither recognized Atom nor RSS/);
   });
