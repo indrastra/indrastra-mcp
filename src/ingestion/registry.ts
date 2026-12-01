@@ -10,6 +10,15 @@ export type RegisteredSource = {
   metadata_json: string;
 };
 
+/**
+ * Lower numeric priority wins. A same-source refresh is always allowed.
+ * Unregistered sources receive a low precedence default (1000).
+ */
+export function shouldReplaceSource(existingSourceId: string, incomingSourceId: string, existingPriority: number, incomingPriority: number): boolean {
+  if (existingSourceId === incomingSourceId) return true;
+  return incomingPriority < existingPriority;
+}
+
 export async function listRegisteredSources(db: D1Database, enabledOnly = false): Promise<RegisteredSource[]> {
   const where = enabledOnly ? "WHERE enabled = 1" : "";
   const result = await db.prepare(
