@@ -301,6 +301,7 @@ async function handleDashboard(request: Request, env: Env): Promise<Response> {
   if (!account) return redirect("/login");
   const result = await env.DB.prepare(
     `SELECT t.id, t.name, t.token_prefix, t.status, t.created_at, t.last_used_at,
+            COALESCE(SUM(CASE WHEN u.usage_date = date('now') THEN u.request_count ELSE 0 END), 0) AS requests_today,
             COALESCE(SUM(CASE WHEN u.usage_date >= date('now', '-30 days') THEN u.request_count ELSE 0 END), 0) AS requests_30d
      FROM api_tokens t
      LEFT JOIN api_token_usage u ON u.token_id = t.id
