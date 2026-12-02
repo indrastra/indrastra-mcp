@@ -92,7 +92,7 @@ jobs:
               body: JSON.stringify({ jsonrpc: "2.0", id, method, params })
             });
             const raw = await response.text();
-            const dataLine = raw.split(/\\r?\\n/).find((line) => line.startsWith("data:"));
+            const dataLine = raw.split(/\r?\n/).find((line) => line.startsWith("data:"));
             const payload = JSON.parse(dataLine ? dataLine.slice(5).trim() : raw);
             assert.equal(response.ok, true, `${method} returned HTTP ${response.status}: ${raw}`);
             assert.equal(payload.error, undefined, `${method} returned an MCP error: ${raw}`);
