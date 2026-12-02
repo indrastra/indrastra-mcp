@@ -37,6 +37,7 @@ type PortalTokenRow = {
   status: string;
   created_at: string;
   last_used_at: string | null;
+  requests_today: number;
   requests_30d: number;
 };
 
