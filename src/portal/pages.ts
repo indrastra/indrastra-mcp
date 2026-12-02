@@ -46,24 +46,34 @@ ${body}
 export function registerPage(env: Env, message?: string, isError = false): string {
   const terms = escapeHtml(env.TERMS_URL ?? "https://www.indrastra.com/p/legal-kit-copyright-indrastra-global.html");
   const privacy = escapeHtml(env.PRIVACY_URL ?? "https://www.indrastra.com/p/privacy-policy.html");
-  const notice = message ? `<div class="message ${isError ? "error" : ""}">${escapeHtml(message)}</div>` : "";
+  const emailReady = Boolean(env.ZEPTOMAIL_API_KEY);
+  const notice = [
+    !emailReady ? '<div class="message error">Registration is temporarily unavailable while transactional email is being configured.</div>' : "",
+    message ? `<div class="message ${isError ? "error" : ""}">${escapeHtml(message)}</div>` : "",
+  ].join("");
+  const disabled = emailReady ? "" : "disabled";
   return shell("Create an account", `<h1>Create an account</h1><p class="muted">Register for read-only access to IndraStra publications and knowledge resources through MCP.</p><section class="card">${notice}
 <form method="post" action="/api/register">
-<label for="full_name">Full name</label><input id="full_name" name="full_name" autocomplete="name" maxlength="120" required>
-<label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
-<label for="organization">Organization (optional)</label><input id="organization" name="organization" autocomplete="organization" maxlength="160">
-<label for="purpose">How do you intend to use IndraStra MCP?</label><textarea id="purpose" name="purpose" rows="4" maxlength="1000" required></textarea>
-<label><input type="checkbox" name="terms" value="yes" required>I accept the <a href="${terms}" target="_blank" rel="noopener noreferrer">Terms of Service</a> and acknowledge the <a href="${privacy}" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</label>
-<button type="submit">Send verification email</button>
+<label for="full_name">Full name</label><input id="full_name" name="full_name" autocomplete="name" maxlength="120" required ${disabled}>
+<label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required ${disabled}>
+<label for="organization">Organization (optional)</label><input id="organization" name="organization" autocomplete="organization" maxlength="160" ${disabled}>
+<label for="purpose">How do you intend to use IndraStra MCP?</label><textarea id="purpose" name="purpose" rows="4" maxlength="1000" required ${disabled}></textarea>
+<label><input type="checkbox" name="terms" value="yes" required ${disabled}>I accept the <a href="${terms}" target="_blank" rel="noopener noreferrer">Terms of Service</a> and acknowledge the <a href="${privacy}" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</label>
+<button type="submit" ${disabled}>Send verification email</button>
 </form></section><p class="muted">Already registered? <a href="/login">Sign in</a>.</p>`, env);
 }
 
 export function loginPage(env: Env, message?: string, isError = false): string {
-  const notice = message ? `<div class="message ${isError ? "error" : ""}">${escapeHtml(message)}</div>` : "";
+  const emailReady = Boolean(env.ZEPTOMAIL_API_KEY);
+  const notice = [
+    !emailReady ? '<div class="message error">Sign-in is temporarily unavailable while transactional email is being configured.</div>' : "",
+    message ? `<div class="message ${isError ? "error" : ""}">${escapeHtml(message)}</div>` : "",
+  ].join("");
+  const disabled = emailReady ? "" : "disabled";
   return shell("Sign in", `<h1>Sign in</h1><p class="muted">We will email you a one-time sign-in link.</p><section class="card">${notice}
 <form method="post" action="/api/login">
-<label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
-<button type="submit">Email me a sign-in link</button>
+<label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required ${disabled}>
+<button type="submit" ${disabled}>Email me a sign-in link</button>
 </form></section><p class="muted">New to IndraStra MCP? <a href="/register">Create an account</a>.</p>`, env);
 }
 
