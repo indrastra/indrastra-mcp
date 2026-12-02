@@ -196,8 +196,7 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
       provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
       error_type: error instanceof Error ? error.name : "unknown",
     });
-    const status = error instanceof PortalEmailNotConfiguredError ? 503 : 502;
-    return htmlResponse(registerPage(env, "We could not send the verification email. Please try again later.", true), status);
+    return htmlResponse(registerPage(env, "If this address is eligible, verification instructions will be sent shortly."), 202);
   }
 
   await audit(env, accountId, existing ? "verification_email_resent" : "account_registration_started");
@@ -276,8 +275,7 @@ async function handleLoginRequest(request: Request, env: Env): Promise<Response>
         provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
         error_type: error instanceof Error ? error.name : "unknown",
       });
-      const status = error instanceof PortalEmailNotConfiguredError ? 503 : 502;
-      return htmlResponse(loginPage(env, "We could not send the sign-in email. Please try again later.", true), status);
+      return htmlResponse(loginPage(env, "If an active account exists for this address, a sign-in link will arrive shortly."), 202);
     }
   }
   return htmlResponse(loginPage(env, "If an active account exists for this address, a sign-in link will arrive shortly."));
