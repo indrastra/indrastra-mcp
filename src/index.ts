@@ -6,7 +6,7 @@ import { harvestRegisteredSources } from "./ingestion/dispatch";
 import { buildLandingPage, type LandingSource } from "./landing";
 import { authenticateApiToken, recordApiTokenUsage } from "./portal/auth";
 import { cleanupPortalData, handlePortalRequest } from "./portal/routes";
-import { buildStatusPage } from "./status";
+import { buildStatusPage, type StatusRun, type StatusSource } from "./status";
 
 function createServer(env: Env): McpServer {
   const server = new McpServer({
@@ -47,12 +47,12 @@ export default {
                   s.harvest_interval_hours, h.last_success_at
            FROM sources s LEFT JOIN harvest_state h ON h.source_id = s.source_id
            ORDER BY s.priority, s.source_id`,
-        ).all(),
+        ).all<StatusSource>(),
         env.DB.prepare(
           `SELECT source_id, status, started_at, completed_at,
                   records_seen, records_added, records_updated
            FROM harvest_runs ORDER BY id DESC LIMIT 10`,
-        ).all(),
+        ).all<StatusRun>(),
       ]);
       return new Response(buildStatusPage(
         env.DEPLOYMENT_STAGE ?? "development",
