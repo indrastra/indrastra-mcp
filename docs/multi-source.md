@@ -10,7 +10,7 @@ Replace hard-coded ingestion endpoints with a registry-driven source model. Ever
 |---|---|---|---|---|---|---|
 | `indrastra-blog` | IndraStra Global | Atom | `https://www.indrastra.com/feeds/posts/default?alt=atom` | Enabled | Article | 6 hours |
 | `indrastra-oai` | IndraStra OAI-PMH | OAI-PMH | `https://oai.indrastra.com/` | Enabled | Article | 6 hours |
-| `wiki-indrastra` | Wiki@IndraStra | MediaWiki RecentChanges Atom | `https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=50&urlversion=1` | Enabled; first scheduled harvest pending | Wiki page | 6 hours |
+| `wiki-indrastra` | Wiki@IndraStra | MediaWiki RecentChanges Atom | `https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=20&urlversion=1` | Enabled; first scheduled harvest pending | Wiki page | 6 hours |
 
 The registry is authoritative in staging. Production has not been migrated, and no production source has been enabled.
 
