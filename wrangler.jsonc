@@ -24,14 +24,13 @@
   "env": {
     "staging": {
       "name": "indrastra-mcp-staging",
-      // Temporary five-minute Cron to validate the first Wiki ingestion.
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
         "logs": {
           "enabled": true,
           "invocation_logs": true,
-          "head_sampling_rate": 1,
+          "head_sampling_rate": 1
         }
       },
       "vars": {
@@ -51,7 +50,7 @@
       ],
       "triggers": {
         "crons": [
-          "*/5 * * * *"
+          "0 * * * *"
         ]
       }
     },

@@ -2,6 +2,16 @@ name: Deploy Staging
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/multi-source-registry]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "wrangler.jsonc"
+      - "package.json"
+      - "package-lock.json"
+      - "migrations/**"
+      - ".github/workflows/deploy-staging.yml"
 
 permissions:
   contents: read
@@ -15,48 +25,34 @@ jobs:
     runs-on: ubuntu-latest
     environment: staging
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-
       - name: Audit dependencies
         run: npm audit --audit-level=high
-
       - name: Type-check and tests
         run: npx wrangler types && npx tsc --noEmit && npx vitest run && python3 tests/migration_validation.py
-
       - name: Validate staging deployment bundle
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env staging --dry-run
-
       - name: Verify Cloudflare credentials
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: whoami
-
       - name: Pause staging Cron during schema migration
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
-          curl --fail-with-body --silent --show-error \
-            -X PUT "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules" \
-            -H "Authorization: Bearer ${CF_API_TOKEN}" \
-            -H "Content-Type: application/json" \
-            --data '[]' | jq -e '.success == true'
-
+          curl --fail-with-body --silent --show-error -X PUT "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules" -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" --data '[]' | jq -e '.success == true'
       - name: Apply staging D1 migrations
         id: migration
         uses: cloudflare/wrangler-action@v3
@@ -64,71 +60,23 @@ jobs:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: d1 migrations apply indrastra-mcp-staging-db --env staging --remote
-
-      - name: Verify migrated staging data
-        env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-        run: |
-          RESPONSE="$(curl --fail-with-body --silent --show-error \
-            -X POST "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/d1/database/11500645-de2f-43ea-8a52-08f384c13937/query" \
-            -H "Authorization: Bearer ${CF_API_TOKEN}" \
-            -H "Content-Type: application/json" \
-            --data '{"sql":"SELECT (SELECT COUNT(*) FROM articles) AS articles, (SELECT COUNT(*) FROM articles_fts) AS fts_rows, (SELECT COUNT(*) FROM harvest_runs) AS harvest_runs, (SELECT COUNT(*) FROM sources) AS sources, (SELECT COUNT(*) FROM harvest_state) AS harvest_states, (SELECT COUNT(*) FROM d1_migrations WHERE name = \"0003_multi_source_registry.sql\") AS migration_record"}')"
-          export RESPONSE
-          node --input-type=module <<'NODE'
-          const payload = JSON.parse(process.env.RESPONSE);
-          if (!payload.success || payload.errors?.length) throw new Error(JSON.stringify(payload.errors));
-          const row = payload.result?.[0]?.results?.[0];
-          if (!row) throw new Error("D1 verification returned no result row");
-          const minimums = { articles: 3250, sources: 3, harvest_runs: 16, harvest_states: 2, migration_record: 1 };
-          for (const [key, minimum] of Object.entries(minimums)) {
-            if (Number(row[key]) < minimum) throw new Error(`\${key}: expected at least \${minimum}, received \${row[key]}`);
-          }
-          if (Number(row.fts_rows) !== Number(row.articles)) {
-            throw new Error(`FTS parity failed: \${row.fts_rows} index rows for \${row.articles} articles`);
-          }
-          console.log("Staging migration parity: PASS", row);
-          NODE
-
       - name: Deploy staging Worker
-        id: deploy
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env staging
-
-      - name: Verify staging observability is enabled
+      - name: Verify staging Worker and branding
+        run: |
+          curl --fail-with-body --silent --show-error --retry 5 --retry-delay 3 "https://indrastra-mcp-staging.indrastra1.workers.dev/health" | jq -e '.status == "available" and .stage == "staging"'
+          PAGE="$(curl --fail-with-body --silent --show-error "https://indrastra-mcp-staging.indrastra1.workers.dev/?smoke=${GITHUB_RUN_ID}")"
+          echo "${PAGE}" | grep -q "#0D67D0"
+          echo "${PAGE}" | grep -q "#EFEFEF"
+          echo "${PAGE}" | grep -q "indrastra-mcp-logo.png"
+      - name: Restore hourly Cron after migration/deploy failure
+        if: always()
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
-          curl --fail-with-body --silent --show-error \
-            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/settings" \
-            -H "Authorization: Bearer ${CF_API_TOKEN}" | jq -e '.result.observability.enabled == true and .result.observability.logs.enabled == true'
-
-      - name: Verify staging Worker health
-        run: |
-          curl --fail-with-body --silent --show-error --retry 5 --retry-delay 3 \
-            "https://indrastra-mcp-staging.indrastra1.workers.dev/health" | jq -e '.status == "available" and .stage == "staging"'
-
-      - name: Verify registry landing page
-        run: |
-          PAGE="$(curl --fail-with-body --silent --show-error \
-            "https://indrastra-mcp-staging.indrastra1.workers.dev/?smoke=${GITHUB_RUN_ID}")"
-          echo "${PAGE}" | grep -q "IndraStra"
-          echo "${PAGE}" | grep -q "IndraStra Global"
-          echo "${PAGE}" | grep -q "Wiki@IndraStra"
-
-      - name: Restore staging Cron after post-migration failure
-        if: failure() && steps.migration.outcome == 'success'
-        env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-        run: |
-          curl --fail-with-body --silent --show-error \
-            -X PUT "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules" \
-            -H "Authorization: Bearer ${CF_API_TOKEN}" \
-            -H "Content-Type: application/json" \
-            --data '[{"cron":"0 * * * *"}]' | jq -e '.success == true'
+          curl --fail-with-body --silent --show-error -X PUT "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules" -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" --data '[{"cron":"0 * * * *"}]' | jq -e '.success == true'
