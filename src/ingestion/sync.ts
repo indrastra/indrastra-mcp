@@ -1,7 +1,7 @@
 import type { Env } from "../utils/env";
 import { parseAtomFeed, parseFeed, type NormalizedArticle } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
-import { shouldReplaceSource } from "./registry";
+import { selectPreferredRecords, shouldReplaceSource } from "./registry";
 import { htmlToText } from "./xml";
 import { parseAndEnrichWikiFeed } from "./mediawiki";
 
@@ -37,20 +37,7 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
 
   const sourcePriorities = await env.DB.prepare("SELECT source_id, priority FROM sources").all<{ source_id: string; priority: number }>();
   const priorityBySourceId = new Map(sourcePriorities.results.map((row) => [row.source_id, Number(row.priority)]));
-  const sourceIdFor = (article: NormalizedArticle) =>
-    article.source_id ?? (article.source === "oai-pmh" ? "indrastra-oai" : "indrastra-blog");
-
-  // A single harvest page can contain multiple records for one canonical URL.
-  // Select the highest-priority source deterministically before building the D1 batch.
-  const preferredByUrl = new Map<string, NormalizedArticle>();
-  for (const article of articles) {
-    const current = preferredByUrl.get(article.url);
-    if (!current || (priorityBySourceId.get(sourceIdFor(article)) ?? 1000) <
-      (priorityBySourceId.get(sourceIdFor(current)) ?? 1000)) {
-      preferredByUrl.set(article.url, article);
-    }
-  }
-  const candidates = [...preferredByUrl.values()];
+  const candidates = selectPreferredRecords(articles, priorityBySourceId);
   counts.unchanged += articles.length - candidates.length;
   const urls = candidates.map((article) => article.url);
   const placeholders = urls.map(() => "?").join(",");
