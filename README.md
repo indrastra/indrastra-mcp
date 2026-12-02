@@ -18,8 +18,8 @@ IndraStra MCP is a Model Context Protocol (MCP) server that provides AI assistan
 - Registry contains three enabled sources: IndraStra Global Atom, IndraStra OAI-PMH, and Wiki@IndraStra.
 - Staging Cron checks source schedules hourly; each source has its own six-hour harvest interval.
 - Atom and OAI-PMH legacy checkpoints and last-success timestamps were preserved.
-- Wiki RecentChanges Atom feed and revision API have been verified. The Wiki source is enabled in staging; its first scheduled harvest is awaiting confirmation.
-- Health, registry landing page, MCP initialize, `tools/list`, and `server_status` JSON-RPC smoke tests passed.
+- Wiki RecentChanges Atom feed and revision API have been verified. The Wiki source is enabled in staging. Its first scheduled attempt exposed an unsupported fetch redirect mode; this was fixed with explicit non-following redirect rejection and redeployed. The next hourly harvest is awaiting confirmation.
+- Health, registry landing page, MCP initialize, `tools/list`, and `server_status` JSON-RPC smoke tests passed. Staging invocation logs are enabled for scheduled-run diagnosis.
 - CI passes with `npm ci`, zero high-severity npm audit findings, Wrangler type generation, TypeScript, Vitest, and disposable SQLite migration validation.
 
 Production Worker, production D1, production source enablement, and production schedules have not been changed.
