@@ -158,12 +158,13 @@ jobs:
             fetch(base + "/service-status"),
             fetch(base + "/dashboard", { redirect: "manual" })
           ]);
-          assert.equal(registerResponse.status, 200);
+          assert.equal(registerResponse.status, 200, `/register returned ${registerResponse.status}`);
           assert.ok((await registerResponse.text()).includes("Terms of Service"));
-          assert.equal(loginResponse.status, 200);
+          assert.equal(loginResponse.status, 200, `/login returned ${loginResponse.status}`);
           assert.ok((await loginResponse.text()).includes("one-time sign-in link"));
-          assert.equal(statusResponse.status, 200);
-          assert.ok((await statusResponse.text()).includes("Service status"));
+          const statusBody = await statusResponse.text();
+          assert.equal(statusResponse.status, 200, `/service-status returned ${statusResponse.status}: ${statusBody.slice(0, 300)}`);
+          assert.ok(statusBody.includes("Service status"));
           assert.equal(dashboardResponse.status, 303);
           assert.equal(dashboardResponse.headers.get("location"), "/login");
 
