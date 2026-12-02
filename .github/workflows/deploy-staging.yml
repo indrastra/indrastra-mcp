@@ -70,10 +70,10 @@ jobs:
         run: |
           curl --fail-with-body --silent --show-error --retry 5 --retry-delay 3 "https://indrastra-mcp-staging.indrastra1.workers.dev/health" | jq -e '.status == "available" and .stage == "staging"'
           PAGE="$(curl --fail-with-body --silent --show-error "https://indrastra-mcp-staging.indrastra1.workers.dev/?smoke=${GITHUB_RUN_ID}")"
-          echo "${PAGE}" | grep -q "#0D67D0"
+          echo "${PAGE}" | grep -q "#0052D0"
           echo "${PAGE}" | grep -q "#EFEFEF"
           echo "${PAGE}" | grep -q "indrastra-mcp-transparent.png"
-      - name: Restore hourly Cron after migration/deploy failure
+      - name: Restore six-hour Cron after migration/deploy failure
         if: always()
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
