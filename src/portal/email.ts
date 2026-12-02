@@ -34,39 +34,58 @@ export async function sendPortalEmail(
     throw new Error("Invalid ZeptoMail API endpoint configuration.");
   }
 
-  const response = await fetch(apiUrl.toString(), {
-    method: "POST",
-    redirect: "manual",
-    headers: {
-      Authorization: `Zoho-enczapikey ${env.ZEPTOMAIL_API_KEY}`,
-      Accept: "application/json",
-      "Content-Type": "application/json",
+  // Zoho CPaaS idempotency keys make transient retries safe from duplicate messages.
+  const idempotencyKey = crypto.randomUUID();
+  const body = JSON.stringify({
+    from: {
+      address: env.ZEPTOMAIL_FROM_EMAIL ?? "mcp@indrastra.com",
+      name: env.ZEPTOMAIL_FROM_NAME ?? "IndraStra MCP",
     },
-    body: JSON.stringify({
-      from: {
-        address: env.ZEPTOMAIL_FROM_EMAIL ?? "mcp@indrastra.com",
-        name: env.ZEPTOMAIL_FROM_NAME ?? "IndraStra MCP",
-      },
-      to: [{ email_address: { address: recipient } }],
-      subject,
-      htmlbody,
-      textbody,
-    }),
-    signal: AbortSignal.timeout(10_000),
+    to: [{ email_address: { address: recipient } }],
+    subject,
+    htmlbody,
+    textbody,
+    idempotency_key: idempotencyKey,
   });
+  const transientStatuses = new Set([408, 429, 500, 502, 503, 504]);
 
-  if ((response.status >= 300 && response.status < 400) || response.redirected) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let response: Response;
+    try {
+      response = await fetch(apiUrl.toString(), {
+        method: "POST",
+        redirect: "manual",
+        headers: {
+          Authorization: `Zoho-enczapikey ${env.ZEPTOMAIL_API_KEY}`,
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body,
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+        continue;
+      }
+      throw new Error("Transactional email provider request failed after retries.");
+    }
+
+    if ((response.status >= 300 && response.status < 400) || response.redirected) {
+      await response.body?.cancel();
+      throw new PortalEmailDeliveryError(response.status);
+    }
+    if (response.ok) {
+      await response.body?.cancel();
+      return;
+    }
+
     await response.body?.cancel();
-    throw new PortalEmailDeliveryError(response.status);
+    if (!transientStatuses.has(response.status) || attempt === 2) {
+      throw new PortalEmailDeliveryError(response.status);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
   }
-
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new PortalEmailDeliveryError(response.status);
-  }
-
-  // Do not retain provider response bodies or recipient addresses in application logs.
-  await response.body?.cancel();
 }
 
 export function verificationEmail(baseUrl: string, token: string): { html: string; text: string } {
