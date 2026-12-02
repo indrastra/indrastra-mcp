@@ -61,7 +61,7 @@ describe("portal authentication", () => {
       }),
       batch,
     };
-    await expect(recordApiTokenUsage({ DB } as unknown as Env, "token-1", "account-1", 10_000)).resolves.toBe(true);
+    await expect(recordApiTokenUsage({ DB } as unknown as Env, "token-1", "account-1", 10_000)).resolves.toBe(1);
     expect(prepared).toHaveLength(3);
     expect(prepared[0].sql).toContain("INSERT INTO account_daily_usage");
     expect(prepared[0].sql).toContain("RETURNING request_count");
@@ -84,7 +84,7 @@ describe("portal authentication", () => {
       }),
       batch,
     };
-    await expect(recordApiTokenUsage({ DB } as unknown as Env, "token-1", "account-1", 1)).resolves.toBe(false);
+    await expect(recordApiTokenUsage({ DB } as unknown as Env, "token-1", "account-1", 1)).resolves.toBeNull();
     expect(prepared).toHaveLength(1);
     expect(batch).not.toHaveBeenCalled();
   });
