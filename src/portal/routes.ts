@@ -11,6 +11,8 @@ import {
   PortalEmailNotConfiguredError,
   loginEmail,
   sendPortalEmail,
+  tokenCreatedEmail,
+  tokenRevokedEmail,
   verificationEmail,
 } from "./email";
 import {
@@ -390,6 +392,15 @@ async function handleCreateToken(request: Request, env: Env): Promise<Response> 
     "INSERT INTO api_tokens (id, account_id, name, token_prefix, token_hash, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)",
   ).bind(tokenId, account.id, name, rawToken.slice(0, 16), await sha256(rawToken), now).run();
   await audit(env, account.id, "api_token_created", { token_id: tokenId });
+  const notification = tokenCreatedEmail(baseUrl(request, env), account.full_name, name, rawToken.slice(0, 16));
+  try {
+    await sendPortalEmail(env, account.email, "IndraStra MCP API token created", notification.html, notification.text);
+  } catch (error) {
+    await audit(env, account.id, "token_creation_notification_failed", {
+      provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
+      error_type: error instanceof Error ? error.name : "unknown",
+    });
+  }
   return htmlResponse(tokenCreatedPage(env, rawToken), 201);
 }
 
@@ -404,7 +415,23 @@ async function handleRevokeToken(request: Request, env: Env): Promise<Response> 
   const result = await env.DB.prepare(
     "UPDATE api_tokens SET status = 'revoked', revoked_at = ? WHERE id = ? AND account_id = ? AND status = 'active'",
   ).bind(now, tokenId, account.id).run();
-  if (result.meta?.changes) await audit(env, account.id, "api_token_revoked", { token_id: tokenId });
+  if (result.meta?.changes) {
+    await audit(env, account.id, "api_token_revoked", { token_id: tokenId });
+    const revoked = await env.DB.prepare(
+      "SELECT name, token_prefix FROM api_tokens WHERE id = ? AND account_id = ? LIMIT 1",
+    ).bind(tokenId, account.id).first<{ name: string; token_prefix: string }>();
+    if (revoked) {
+      const notification = tokenRevokedEmail(baseUrl(request, env), account.full_name, revoked.name, revoked.token_prefix);
+      try {
+        await sendPortalEmail(env, account.email, "IndraStra MCP API token revoked", notification.html, notification.text);
+      } catch (error) {
+        await audit(env, account.id, "token_revocation_notification_failed", {
+          provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
+          error_type: error instanceof Error ? error.name : "unknown",
+        });
+      }
+    }
+  }
   return redirect("/dashboard");
 }
 
