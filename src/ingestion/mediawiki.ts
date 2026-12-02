@@ -99,7 +99,16 @@ export async function enrichWikiPages(articles: NormalizedArticle[]): Promise<No
       });
     }
   }
-  return articles.map((article) => results.get(article.url) ?? article);
+  // Preserve non-Wiki records unchanged, but emit only the newest RecentChanges
+  // entry for each canonical Wiki page. The API enrichment map is keyed by page URL,
+  // so returning the original array here would re-introduce duplicate edits.
+  const emittedWikiPages = new Set<string>();
+  return articles.flatMap((article) => {
+    if (article.content_type !== "wiki-page" || !article.source_identifier) return [article];
+    if (emittedWikiPages.has(article.url)) return [];
+    emittedWikiPages.add(article.url);
+    return [results.get(article.url) ?? article];
+  });
 }
 
 /** Parse a RecentChanges feed and enrich it, collapsing repeated edits to one page record. */
