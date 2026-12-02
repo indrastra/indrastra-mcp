@@ -30,7 +30,7 @@ export async function sendPortalEmail(
     "api.zeptomail.com", "api.zeptomail.in", "api.zeptomail.eu", "api.zeptomail.com.au", "api.zeptomail.jp",
   ]);
   if (apiUrl.protocol !== "https:" || !allowedHosts.has(apiUrl.hostname) ||
-      apiUrl.pathname !== "/v1.1/email" || apiUrl.search || apiUrl.username || apiUrl.password) {
+      apiUrl.pathname !== "/v1.1/email" || apiUrl.search || apiUrl.hash || apiUrl.port || apiUrl.username || apiUrl.password) {
     throw new Error("Invalid ZeptoMail API endpoint configuration.");
   }
 
