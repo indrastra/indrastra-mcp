@@ -1,10 +1,7 @@
 name: MCP Client Protocol Smoke Test
 
 on:
-  push:
-    branches: [feature/multi-source-registry]
-    paths:
-      - .github/workflows/mcp-client-smoke.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
