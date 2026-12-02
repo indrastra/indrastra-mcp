@@ -72,22 +72,36 @@ export async function authenticateApiToken(request: Request, env: Env): Promise<
   ).bind(await sha256(rawToken)).first<AuthenticatedApiToken>();
 }
 
-export async function recordApiTokenUsage(env: Env, tokenId: string, dailyQuota: number): Promise<boolean> {
+export async function recordApiTokenUsage(
+  env: Env,
+  tokenId: string,
+  accountId: string,
+  dailyQuota: number,
+): Promise<boolean> {
   const now = new Date().toISOString();
   const day = now.slice(0, 10);
   const quota = Math.max(1, Math.floor(dailyQuota));
-  const usage = await env.DB.prepare(
-    `INSERT INTO api_token_usage (token_id, usage_date, request_count, last_request_at)
+  const accountUsage = await env.DB.prepare(
+    `INSERT INTO account_daily_usage (account_id, usage_date, request_count, last_request_at)
      VALUES (?, ?, 1, ?)
-     ON CONFLICT(token_id, usage_date) DO UPDATE SET
-       request_count = api_token_usage.request_count + 1,
+     ON CONFLICT(account_id, usage_date) DO UPDATE SET
+       request_count = account_daily_usage.request_count + 1,
        last_request_at = excluded.last_request_at
-     WHERE api_token_usage.request_count < ?
+     WHERE account_daily_usage.request_count < ?
      RETURNING request_count`,
-  ).bind(tokenId, day, now, quota).first<{ request_count: number }>();
+  ).bind(accountId, day, now, quota).first<{ request_count: number }>();
 
-  if (!usage) return false;
-  await env.DB.prepare("UPDATE api_tokens SET last_used_at = ? WHERE id = ? AND status = 'active'")
-    .bind(now, tokenId).run();
+  if (!accountUsage) return false;
+
+  await env.DB.batch([
+    env.DB.prepare("UPDATE api_tokens SET last_used_at = ? WHERE id = ? AND status = 'active'").bind(now, tokenId),
+    env.DB.prepare(
+      `INSERT INTO api_token_usage (token_id, usage_date, request_count, last_request_at)
+       VALUES (?, ?, 1, ?)
+       ON CONFLICT(token_id, usage_date) DO UPDATE SET
+         request_count = request_count + 1,
+         last_request_at = excluded.last_request_at`,
+    ).bind(tokenId, day, now),
+  ]);
   return true;
 }
