@@ -128,3 +128,12 @@ export function securityNotificationEmail(
     text: `IndraStra MCP security notice: ${event} If you do not recognize this activity, sign in and review your API tokens. Dashboard: ${dashboard}`,
   };
 }
+
+export function accountActivatedEmail(baseUrl: string, accountName: string): { html: string; text: string } {
+  const dashboard = `${baseUrl.replace(/\/$/, "")}/dashboard`;
+  const safeDashboard = escapeHtml(dashboard);
+  return {
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>Your IndraStra MCP account is active</h2><p>Hello ${escapeHtml(accountName)}, your email address has been verified and your account is now active.</p><p>You can sign in to create and manage API tokens.</p><p><a href="${safeDashboard}">Open account dashboard</a></p></div>`,
+    text: `Your IndraStra MCP account is active. Your email address has been verified. Dashboard: ${dashboard}`,
+  };
+}
