@@ -155,7 +155,7 @@ jobs:
           const [registerResponse, loginResponse, statusResponse, dashboardResponse] = await Promise.all([
             fetch(base + "/register"),
             fetch(base + "/login"),
-            fetch(base + "/status"),
+            fetch(base + "/service-status"),
             fetch(base + "/dashboard", { redirect: "manual" })
           ]);
           assert.equal(registerResponse.status, 200);
