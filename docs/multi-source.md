@@ -22,7 +22,7 @@ The registry is authoritative in staging. Production has not been migrated, and 
 4. **Source-aware records:** Each record stores a normalized source type and stable `source_id`. Canonical URL remains the deduplication key.
 5. **Priority:** Lower numeric registry priority wins. Same-source refreshes are allowed; competing sources cannot overwrite a higher-priority record. In-batch duplicate canonical URLs are resolved deterministically.
 6. **Run state:** Checkpoints and run status are keyed to source IDs. Atom pagination checkpoints resume backfill. OAI-PMH resumption tokens are session-scoped and followed only within a harvest run.
-7. **Scheduling:** The Worker Cron checks sources hourly. Each source is harvested only when its configured interval has elapsed.
+7. **Scheduling:** The staging Worker Cron runs every six hours. Each source is harvested only when its configured interval has elapsed.
 8. **Search:** Search and latest-record tools support optional source and content-type filters. Unfiltered queries search the full IndraStra corpus.
 9. **Admin:** Registry management remains private and outside the public read-only MCP tool surface. No public MCP tool can create, modify, enable, disable, or delete source configuration.
 
