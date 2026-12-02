@@ -70,7 +70,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Add JSON health endpoint at `/health`.
 - [x] Verify landing page and health endpoint on staging after deployment.
 - [x] Enable Worker invocation logs in staging and production configuration; add structured MCP HTTP outcome logs without authorization headers or client IPs.
-- [ ] Implement per-token rate limits after API-token authentication is available. Avoid IP-based keys because shared NAT and privacy proxies can group unrelated clients.
+- [x] Implement per-token minute rate limits by tier and account-wide daily quotas; multiple tokens do not multiply the daily allowance. Registration and sign-in throttles are keyed by normalized-email hashes. Avoid IP-based keys because shared NAT and privacy proxies can group unrelated clients.
 - [ ] Configure production custom domain `mcp.indrastra.com`.
 - [ ] Deploy production and publish a versioned release.
 
