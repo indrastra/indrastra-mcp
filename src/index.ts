@@ -6,6 +6,7 @@ import { harvestRegisteredSources } from "./ingestion/dispatch";
 import { buildLandingPage, type LandingSource } from "./landing";
 import { authenticateApiToken, recordApiTokenUsage } from "./portal/auth";
 import { cleanupPortalData, handlePortalRequest } from "./portal/routes";
+import { quotaAlertEmail, sendPortalEmail } from "./portal/email";
 import { buildStatusPage, type StatusRun, type StatusSource } from "./status";
 
 function createServer(env: Env): McpServer {
@@ -16,6 +17,43 @@ function createServer(env: Env): McpServer {
 
   registerTools(server, env);
   return server;
+}
+
+async function notifyQuotaThreshold(
+  env: Env,
+  accountId: string,
+  used: number,
+  quota: number,
+  exhausted: boolean,
+): Promise<void> {
+  try {
+    const account = await env.DB.prepare(
+      "SELECT email, full_name FROM accounts WHERE id = ? AND status = 'active' LIMIT 1",
+    ).bind(accountId).first<{ email: string; full_name: string }>();
+    if (!account) return;
+    const base = env.APP_BASE_URL ?? "https://mcp.indrastra.com";
+    const message = quotaAlertEmail(base, account.full_name, used, quota);
+    await sendPortalEmail(
+      env,
+      account.email,
+      exhausted ? "IndraStra MCP daily quota reached" : "IndraStra MCP daily quota 80% used",
+      message.html,
+      message.text,
+    );
+    await env.DB.prepare(
+      "INSERT INTO account_events (account_id, event_type, metadata_json, created_at) VALUES (?, ?, ?, ?)",
+    ).bind(
+      accountId,
+      exhausted ? "daily_quota_exhausted_notification_sent" : "daily_quota_80_percent_notification_sent",
+      JSON.stringify({ used, quota }),
+      new Date().toISOString(),
+    ).run();
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "daily_quota_notification_failed",
+      error_type: error instanceof Error ? error.name : "unknown",
+    }));
+  }
 }
 
 function unauthorized(): Response {
@@ -167,14 +205,14 @@ export default {
             : env.COMMUNITY_DAILY_QUOTA;
         const defaults = { community: 10_000, institutional: 100_000, partner: 500_000 };
         const dailyQuota = Math.max(1, Math.floor(Number(configuredQuota) || defaults[apiToken.tier]));
-        let withinDailyQuota: boolean;
+        let usedRequestsToday: number | null;
         try {
-          withinDailyQuota = await recordApiTokenUsage(env, apiToken.id, apiToken.account_id, dailyQuota);
+          usedRequestsToday = await recordApiTokenUsage(env, apiToken.id, apiToken.account_id, dailyQuota);
         } catch (error) {
           console.error(JSON.stringify({ event: "api_token_usage_record_failed", error: String(error) }));
           return Response.json({ error: "API usage accounting is temporarily unavailable." }, { status: 503 });
         }
-        if (!withinDailyQuota) {
+        if (usedRequestsToday === null) {
           const now = new Date();
           const nextUtcDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
           const retryAfter = Math.max(1, Math.ceil((nextUtcDay - now.getTime()) / 1000));
@@ -182,6 +220,12 @@ export default {
             { error: "API token daily request quota exceeded. Quota resets at 00:00 UTC." },
             { status: 429, headers: { "Retry-After": String(retryAfter) } },
           );
+        }
+        const alertThreshold = Math.ceil(dailyQuota * 0.8);
+        if (usedRequestsToday >= dailyQuota) {
+          ctx.waitUntil(notifyQuotaThreshold(env, apiToken.account_id, usedRequestsToday, dailyQuota, true));
+        } else if (usedRequestsToday >= alertThreshold) {
+          ctx.waitUntil(notifyQuotaThreshold(env, apiToken.account_id, usedRequestsToday, dailyQuota, false));
         }
       }
     }
