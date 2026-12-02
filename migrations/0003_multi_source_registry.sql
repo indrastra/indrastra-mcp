@@ -1,7 +1,5 @@
 -- Multi-source ingestion registry and source-aware record/run tracking.
 -- Preserve the current staging/production corpus and rowids so FTS5 remains aligned.
-PRAGMA foreign_keys = OFF;
-
 DROP TRIGGER IF EXISTS articles_fts_insert;
 DROP TRIGGER IF EXISTS articles_fts_delete;
 DROP TRIGGER IF EXISTS articles_fts_update;
@@ -130,5 +128,3 @@ CREATE TRIGGER articles_fts_update AFTER UPDATE ON articles BEGIN
   VALUES (new.rowid, new.title, new.abstract, new.content, new.categories_json);
 END;
 INSERT INTO articles_fts(articles_fts) VALUES ('rebuild');
-
-PRAGMA foreign_keys = ON;
