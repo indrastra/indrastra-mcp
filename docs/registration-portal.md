@@ -61,7 +61,7 @@ Cloudflare Worker rate-limit bindings are approximate and location-specific; the
 
 ## Transactional email: ZeptoMail
 
-The Worker uses the Zoho CPaaS email endpoint `https://cpaas.zoho.com/v1.1/email` with the Agent-specific `Zoho-enczapikey` authorization header.
+The Worker uses the configurable Zoho CPaaS email endpoint (default `https://cpaas.zoho.com/v1.1/email`) with the Agent-specific `Zoho-enczapikey` authorization header. The endpoint can be set to the appropriate supported Zoho/ZeptoMail data-center host through `ZEPTOMAIL_API_URL`.
 
 Expected sender identity: `mcp@indrastra.com` (must be verified in the dedicated Agent).
 
@@ -74,7 +74,7 @@ Required setup:
    - Production: configure only before the production release.
 5. Run the registration, verification, sign-in, token-notification and delivery-failure tests on staging.
 
-The staging and production sender name/address are configured as non-secret Worker variables. The API token itself is a secret.
+The staging and production API endpoint and sender name/address are configured as non-secret Worker variables. The API token itself is a secret.
 
 ## Release gates still open
 
