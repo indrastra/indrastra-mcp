@@ -124,7 +124,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Keep source administration private; MCP retrieval tools remain read-only.
 - [x] Confirm the first successful scheduled Wiki harvest; 10 page records with revision content were imported and an FTS search returned the expected Wiki page.
 - [ ] Complete Blogger historical backfill. Current preserved checkpoint: `start-index=3251&max-results=50`; the source previously reported approximately 5,216 posts. Continue in bounded batches and verify the adaptive response-size handling.
-- [ ] Verify why OAI-PMH's 469 examined records across nine runs yielded no standalone rows; compare canonical identifiers with Blogger records and confirm priority-based deduplication is the expected result.
+- [x] Verify OAI-PMH overlap: a live ListRecords diagnostic found 58 HTTP identifiers and matched all 58 to existing Blogger canonical URLs; 0 unmatched. The 469 records examined across nine runs correctly produced no standalone OAI rows because Blogger has higher source priority.
 
 See [multi-source registry design](multi-source.md).
 
