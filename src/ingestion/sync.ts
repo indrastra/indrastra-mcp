@@ -51,6 +51,7 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
     }
   }
   const candidates = [...preferredByUrl.values()];
+  counts.unchanged += articles.length - candidates.length;
   const urls = candidates.map((article) => article.url);
   const placeholders = urls.map(() => "?").join(",");
   const existingResult = await env.DB.prepare(
