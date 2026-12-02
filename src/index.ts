@@ -6,6 +6,7 @@ import { harvestRegisteredSources } from "./ingestion/dispatch";
 import { buildLandingPage, type LandingSource } from "./landing";
 import { authenticateApiToken, recordApiTokenUsage } from "./portal/auth";
 import { cleanupPortalData, handlePortalRequest } from "./portal/routes";
+import { buildStatusPage } from "./status";
 
 function createServer(env: Env): McpServer {
   const server = new McpServer({
@@ -34,6 +35,39 @@ export default {
         status: "available",
         mcp_endpoint: "/mcp",
         stage: env.DEPLOYMENT_STAGE ?? "development",
+      });
+    }
+
+    if (url.pathname === "/status" && request.method === "GET") {
+      const [articles, searchIndex, sources, runs] = await Promise.all([
+        env.DB.prepare("SELECT COUNT(*) AS count FROM articles").first<{ count: number }>(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM articles_fts").first<{ count: number }>(),
+        env.DB.prepare(
+          `SELECT s.source_id, s.name, s.source_type, s.content_type, s.enabled,
+                  s.harvest_interval_hours, h.last_success_at
+           FROM sources s LEFT JOIN harvest_state h ON h.source_id = s.source_id
+           ORDER BY s.priority, s.source_id`,
+        ).all(),
+        env.DB.prepare(
+          `SELECT source_id, status, started_at, completed_at,
+                  records_seen, records_added, records_updated
+           FROM harvest_runs ORDER BY id DESC LIMIT 10`,
+        ).all(),
+      ]);
+      return new Response(buildStatusPage(
+        env.DEPLOYMENT_STAGE ?? "development",
+        articles?.count ?? 0,
+        searchIndex?.count ?? 0,
+        sources.results,
+        runs.results,
+      ), {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=60",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+        },
       });
     }
 
