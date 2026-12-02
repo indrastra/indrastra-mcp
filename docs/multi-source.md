@@ -49,7 +49,7 @@ The connected Cloudflare staging database was inspected read-only before applyin
 
 A D1 Time Travel bookmark was captured before migration: `00000013-00000000-00005135-3bdc202877ae19ecbe316cc9f6f9ba65`. A full `sqlite3_cli_only` export completed at that bookmark. The D1-compatible export format could not include the existing FTS5 virtual tables, so the SQLite CLI export is the full-schema archive. Migration 0003 was subsequently applied to staging through Wrangler on 2 December 2026 at 08:47 UTC. Post-migration checks confirmed 3,250 articles, 3,250 FTS rows, 16 harvest runs, 2 harvest-state rows, 3 registered sources, and the migration record. The counts and legacy checkpoints were preserved.
 
-The staging Worker was deployed as version `e10f0639-a1d2-4867-98e7-8a35eefe5044` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is now hourly (`0 * * * *`). Health, live registry landing-page, and MCP initialize-handshake smoke tests passed. The Wiki source is enabled in staging following live feed and revision API verification; its first scheduled harvest is still pending confirmation.
+The staging Worker was deployed as version `e10f0639-a1d2-4867-98e7-8a35eefe5044` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is now hourly (`0 * * * *`). Health, live registry landing-page, MCP initialize-handshake, tools/list, and server_status tool-call smoke tests passed using JSON-RPC over HTTP. The Wiki source is enabled in staging following live feed and revision API verification; its first scheduled harvest is still pending confirmation.
 
 ## Migration safety
 
