@@ -209,7 +209,7 @@ export function registerTools(server: McpServer, env: Env): void {
   server.registerTool(
     "get_harvest_status",
     {
-      description: "Inspect recent Atom and OAI-PMH harvesting runs, archive backfill progress, and source sync status.",
+      description: "Inspect recent harvesting runs, per-source checkpoints, and synchronization status for all registered ingestion sources.",
       inputSchema: z.object({
         limit: z.number().int().min(1).max(20).default(5),
       }),
