@@ -158,7 +158,8 @@ See [multi-source registry design](multi-source.md).
 - [ ] Store the token as the Cloudflare Worker secret `ZEPTOMAIL_API_KEY` for staging; configure production only before release.
 - [x] Integrate the Zoho CPaaS email API into the Worker.
 - [x] Create templates for verification, sign-in, token creation/revocation, quota notices, and security notifications.
-- [ ] Test actual delivery, provider error handling, retry behavior, and operational logs on staging.
+- [x] Implement bounded retries for transient provider failures using a stable Zoho CPaaS idempotency key; reject provider redirects and test error handling.
+- [ ] Test actual delivery and operational email logs on staging after the Agent secret is configured.
 
 See [registration portal architecture and setup](registration-portal.md).
 
