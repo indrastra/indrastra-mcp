@@ -347,7 +347,7 @@ async function handleAccountExport(request: Request, env: Env): Promise<Response
     ).bind(account.id).all<Record<string, unknown>>(),
     env.DB.prepare(
       `SELECT event_type, metadata_json, created_at
-       FROM account_events WHERE account_id = ? ORDER BY created_at DESC LIMIT 1000`,
+       FROM account_events WHERE account_id = ? ORDER BY created_at DESC`,
     ).bind(account.id).all<Record<string, unknown>>(),
   ]);
 
