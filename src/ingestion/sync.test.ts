@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseAtomFeed } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
+import { validateRegistryEndpoint } from "./sync";
 
 describe("Atom parser", () => {
   it("normalizes entry metadata and next-page link", () => {
@@ -50,5 +51,29 @@ describe("Generic feed parser", () => {
     const page = parseFeed(xml, { sourceId: "wiki-source", contentType: "wiki-page" });
     expect(page.articles[0].source_id).toBe("wiki-source");
     expect(page.articles[0].content_type).toBe("wiki-page");
+  });
+});
+
+describe("registry endpoint security", () => {
+  it("accepts HTTPS endpoints on approved IndraStra hosts", () => {
+    expect(validateRegistryEndpoint("https://www.indrastra.com/feed").hostname).toBe("www.indrastra.com");
+    expect(validateRegistryEndpoint("https://wiki.indrastra.com/api.php").hostname).toBe("wiki.indrastra.com");
+    expect(validateRegistryEndpoint("https://oai.indrastra.com/").hostname).toBe("oai.indrastra.com");
+  });
+
+  it("rejects non-HTTPS endpoints", () => {
+    expect(() => validateRegistryEndpoint("http://www.indrastra.com/feed")).toThrow(/HTTPS/);
+  });
+
+  it("rejects hosts outside the IndraStra allowlist", () => {
+    expect(() => validateRegistryEndpoint("https://attacker.example/feed")).toThrow(/approved IndraStra host/);
+  });
+
+  it("rejects credentials embedded in endpoint URLs", () => {
+    expect(() => validateRegistryEndpoint("https://user:password@www.indrastra.com/feed")).toThrow(/approved IndraStra host/);
+  });
+
+  it("rejects malformed URLs", () => {
+    expect(() => validateRegistryEndpoint("not-a-url")).toThrow();
   });
 });
