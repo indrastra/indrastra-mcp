@@ -222,9 +222,9 @@ export default {
           );
         }
         const alertThreshold = Math.ceil(dailyQuota * 0.8);
-        if (usedRequestsToday >= dailyQuota) {
+        if (usedRequestsToday === dailyQuota) {
           ctx.waitUntil(notifyQuotaThreshold(env, apiToken.account_id, usedRequestsToday, dailyQuota, true));
-        } else if (usedRequestsToday >= alertThreshold) {
+        } else if (usedRequestsToday === alertThreshold) {
           ctx.waitUntil(notifyQuotaThreshold(env, apiToken.account_id, usedRequestsToday, dailyQuota, false));
         }
       }
