@@ -24,7 +24,6 @@
   "env": {
     "staging": {
       "name": "indrastra-mcp-staging",
-      // Temporary one-minute Cron for the first Wiki ingestion smoke test.
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -51,7 +50,7 @@
       ],
       "triggers": {
         "crons": [
-          "* * * * *"
+          "0 * * * *"
         ]
       }
     },
