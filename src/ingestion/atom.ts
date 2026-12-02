@@ -79,19 +79,30 @@ function parseAtom(feed: Record<string, unknown>, options: FeedParseOptions): Pa
     const categories = asArray<Record<string, unknown>>(entry.category as Record<string, unknown> | Record<string, unknown>[])
       .map((category) => textValue(category["@_term"])).filter((term): term is string => Boolean(term));
     const identifier = textValue(entry.id);
-    // MediaWiki RecentChanges Atom entries link to revision diffs, not stable page URLs.
-    // For wiki-page sources, normalize identity to the canonical page URL so revisions
-    // update one page record instead of creating one record per edit.
+    // MediaWiki RecentChanges titles are display labels and can differ in case from
+    // the canonical page title. The revision URL carries the exact page title.
+    const wikiPageTitle = isWikiPage
+      ? (() => {
+          try {
+            const revisionUrl = new URL(identifier ?? url);
+            return revisionUrl.searchParams.get("title")?.replaceAll("_", " ") ?? title;
+          } catch {
+            return title;
+          }
+        })()
+      : title;
+    // RecentChanges links point to revision diffs, not stable page URLs. Normalize
+    // identity to the canonical page title so edits update one page record.
     const canonicalUrl = isWikiPage
       ? (() => {
           const pageUrl = new URL("https://wiki.indrastra.com/index.php");
-          pageUrl.searchParams.set("title", title);
+          pageUrl.searchParams.set("title", wikiPageTitle);
           return pageUrl.toString();
         })()
       : url;
     articles.push({
       id: isWikiPage ? canonicalUrl : (identifier ?? url), source: "atom", source_id: options.sourceId, content_type: options.contentType,
-      source_identifier: isWikiPage ? title : identifier, title,
+      source_identifier: isWikiPage ? wikiPageTitle : identifier, title: wikiPageTitle,
       author: textValue(authorObject.name), publication_date: published ?? updated, updated_date: updated,
       abstract: textValue(entry.summary) ?? excerpt, content, url: canonicalUrl, categories, ark_identifier: null,
       source_datestamp: updated ?? published, last_harvested: harvestedAt, content_hash: null,
