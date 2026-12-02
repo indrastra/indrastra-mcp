@@ -277,7 +277,7 @@ async function handleLoginRequest(request: Request, env: Env): Promise<Response>
       return htmlResponse(loginPage(env, "If an active account exists for this address, a sign-in link will arrive shortly."), 202);
     }
   }
-  return htmlResponse(loginPage(env, "If an active account exists for this address, a sign-in link will arrive shortly."));
+  return htmlResponse(loginPage(env, "If an active account exists for this address, a sign-in link will arrive shortly."), 202);
 }
 
 async function handleLoginContinue(request: Request, env: Env): Promise<Response> {
