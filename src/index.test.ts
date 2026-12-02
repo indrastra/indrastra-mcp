@@ -261,6 +261,16 @@ describe("MCP HTTP transport acceptance", () => {
     expect(response.status).toBe(405);
   });
 
+
+  it("renders the public operational status page", async () => {
+    const response = await worker.fetch(new Request("https://mcp.test/status"), makeEnv(), ctx);
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain("Service status");
+    expect(html).toContain("Article / FTS index integrity");
+    expect(html).toContain("Enabled ingestion sources");
+  });
+
   it("keeps the health endpoint separate from MCP transport", async () => {
     const response = await worker.fetch(new Request("https://mcp.test/health"), makeEnv(), ctx);
     expect(response.status).toBe(200);
