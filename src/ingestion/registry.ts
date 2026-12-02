@@ -20,6 +20,30 @@ export function shouldReplaceSource(existingSourceId: string, incomingSourceId: 
   return incomingPriority < existingPriority;
 }
 
+export type PrioritizedRecord = {
+  url: string;
+  source: "atom" | "rss" | "oai-pmh";
+  source_id?: string;
+};
+
+/** Select one canonical record per URL; lower numeric priority wins, ties keep first-seen. */
+export function selectPreferredRecords<T extends PrioritizedRecord>(
+  records: T[],
+  priorityBySourceId: Map<string, number>,
+): T[] {
+  const sourceIdFor = (record: PrioritizedRecord) =>
+    record.source_id ?? (record.source === "oai-pmh" ? "indrastra-oai" : "indrastra-blog");
+  const preferred = new Map<string, T>();
+  for (const record of records) {
+    const current = preferred.get(record.url);
+    if (!current || (priorityBySourceId.get(sourceIdFor(record)) ?? 1000) <
+      (priorityBySourceId.get(sourceIdFor(current)) ?? 1000)) {
+      preferred.set(record.url, record);
+    }
+  }
+  return [...preferred.values()];
+}
+
 export async function listRegisteredSources(db: D1Database, enabledOnly = false): Promise<RegisteredSource[]> {
   const where = enabledOnly ? "WHERE s.enabled = 1" : "";
   const result = await db.prepare(
