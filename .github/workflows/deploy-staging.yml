@@ -204,9 +204,9 @@ jobs:
             const decodeXml = (value) => value
               .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
               .replace(/&quot;/g, '"').replace(/&apos;/g, "'");
-            const oaiUrls = [...oaiXml.matchAll(/<dc:identifier(?:\\s[^>]*)?>([\\s\\S]*?)<\\/dc:identifier>/g)]
+            const oaiUrls = [...oaiXml.matchAll(/<dc:identifier(?:\s[^>]*)?>([\s\S]*?)<\/dc:identifier>/g)]
               .map((match) => decodeXml(match[1].trim()))
-              .filter((value) => /^https?:\\/\\//i.test(value);
+              .filter((value) => /^https?:\/\//i.test(value));
             const uniqueOaiUrls = [...new Set(oaiUrls)];
             oaiOverlap.identifiers = uniqueOaiUrls.length;
             if (uniqueOaiUrls.length) {
