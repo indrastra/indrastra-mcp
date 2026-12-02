@@ -25,6 +25,8 @@ describe("portal routes", () => {
     expect(html).toContain("Work email");
     expect(html).toContain("Terms of Service");
     expect(html).toContain("Privacy Policy");
+    expect(html).toContain("Registration is temporarily unavailable");
+    expect(html).toContain('type="submit" disabled');
     expect(response?.headers.get("Cache-Control")).toBe("no-store");
   });
 
@@ -34,7 +36,10 @@ describe("portal routes", () => {
       testEnv(),
     );
     expect(response?.status).toBe(200);
-    expect(await response?.text()).toContain('action="/api/login"');
+    const html = await response?.text();
+    expect(html).toContain('action="/api/login"');
+    expect(html).toContain("Sign-in is temporarily unavailable");
+    expect(html).toContain('type="submit" disabled');
   });
 
   it("does not create accounts when transactional email is not configured", async () => {
