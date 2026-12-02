@@ -2,16 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { harvestRegisteredSources, isSourceDue } from "./dispatch";
 import type { Env } from "../utils/env";
 
-const { listRegisteredSources, harvestAtom, harvestRegistryFeed, harvestRegistryOaiPmh } = vi.hoisted(() => ({
+const { listRegisteredSources, harvestRegistryFeed, harvestRegistryOaiPmh } = vi.hoisted(() => ({
   listRegisteredSources: vi.fn(),
-  harvestAtom: vi.fn(),
   harvestRegistryFeed: vi.fn(),
   harvestRegistryOaiPmh: vi.fn(),
 }));
 
 vi.mock("./registry", () => ({ listRegisteredSources: (...args: unknown[]) => listRegisteredSources(...args) }));
 vi.mock("./sync", () => ({
-  harvestAtom: (...args: unknown[]) => harvestAtom(...args),
   harvestRegistryFeed: (...args: unknown[]) => harvestRegistryFeed(...args),
   harvestRegistryOaiPmh: (...args: unknown[]) => harvestRegistryOaiPmh(...args),
 }));
@@ -41,14 +39,13 @@ describe("registry harvest dispatcher", () => {
       { source_id: "oai-test", source_type: "oai-pmh", endpoint_url: "https://oai.indrastra.com/", content_type: "journal" },
       { source_id: "future", source_type: "future", endpoint_url: "https://indrastra.com/future", content_type: "unknown" },
     ]);
-    harvestAtom.mockResolvedValue({ added: 1 });
     harvestRegistryFeed.mockResolvedValue({ added: 2 });
     harvestRegistryOaiPmh.mockResolvedValue({ added: 3 });
 
     const result = await harvestRegisteredSources(env);
 
     expect(listRegisteredSources).toHaveBeenCalledWith(env.DB, true);
-    expect(harvestAtom).toHaveBeenCalledTimes(1);
+    expect(harvestRegistryFeed).toHaveBeenCalledWith(env, "indrastra-blog", "atom", "https://www.indrastra.com/feed", "article");
     expect(harvestRegistryFeed).toHaveBeenCalledWith(env, "wiki-test", "atom", "https://wiki.indrastra.com/feed", "wiki-page");
     expect(harvestRegistryFeed).toHaveBeenCalledWith(env, "rss-test", "rss", "https://www.indrastra.com/rss", "article");
     expect(harvestRegistryOaiPmh).toHaveBeenCalledWith(env, "oai-test", "https://oai.indrastra.com/", "journal");
