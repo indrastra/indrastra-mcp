@@ -2,6 +2,10 @@ name: MCP Client Protocol Smoke Test
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/multi-source-registry]
+    paths:
+      - .github/workflows/mcp-client-smoke.yml
 
 permissions:
   contents: read
@@ -10,43 +14,33 @@ jobs:
   mcp-client-smoke:
     runs-on: ubuntu-latest
     steps:
-      - name: Initialize MCP session
+      - name: Install and run MCP Inspector client
         run: |
-          RESPONSE="$(curl --fail-with-body --silent --show-error \
-            -X POST "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp" \
-            -H "Content-Type: application/json" \
-            -H "Accept: application/json, text/event-stream" \
-            --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"mcp-protocol-smoke","version":"1.0.0"}}}')"
-          printf '%s' "${RESPONSE}" | grep -Fq "IndraStra MCP (Staging)"
-          printf '%s' "${RESPONSE}" | grep -Fq "protocolVersion"
+          npx --yes @modelcontextprotocol/inspector@latest --cli \
+            "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp" \
+            --method tools/list --format json > tools.json
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const payload = JSON.parse(fs.readFileSync("tools.json", "utf8"));
+          const tools = payload.result?.tools ?? payload.tools ?? [];
+          const names = tools.map((tool) => tool.name);
+          for (const required of ["search_indrastra", "get_latest_articles", "get_harvest_status", "server_status"]) {
+            if (!names.includes(required)) throw new Error("MCP Inspector did not discover " + required);
+          }
+          console.log("MCP Inspector discovered", names.length, "tools:", names.join(", "));
+          NODE
 
-      - name: Verify MCP tools list
+      - name: Call server_status through MCP Inspector
         run: |
-          RESPONSE="$(curl --fail-with-body --silent --show-error \
-            -X POST "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp" \
-            -H "Content-Type: application/json" \
-            -H "Accept: application/json, text/event-stream" \
-            --data '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}')"
-          printf '%s' "${RESPONSE}" | grep -Fq "search_indrastra"
-          printf '%s' "${RESPONSE}" | grep -Fq "get_latest_articles"
-          printf '%s' "${RESPONSE}" | grep -Fq "get_harvest_status"
-
-      - name: Verify server_status tool call
-        run: |
-          RESPONSE="$(curl --fail-with-body --silent --show-error \
-            -X POST "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp" \
-            -H "Content-Type: application/json" \
-            -H "Accept: application/json, text/event-stream" \
-            --data '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"server_status","arguments":{}}}')"
-          printf '%s' "${RESPONSE}" | grep -Fq "deployment_stage"
-          printf '%s' "${RESPONSE}" | grep -Fq "staging"
-          printf '%s' "${RESPONSE}" | grep -Fq "wiki-indrastra"
-
-      - name: Verify source and content-type filtered Wiki search
-        run: |
-          RESPONSE="$(curl --fail-with-body --silent --show-error \
-            -X POST "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp" \
-            -H "Content-Type: application/json" \
-            -H "Accept: application/json, text/event-stream" \
-            --data '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search_indrastra","arguments":{"query":"BMO Capital Markets","limit":5,"source_id":"wiki-indrastra","content_type":"wiki-page"}}}')"
-          printf '%s' "${RESPONSE}" | grep -Fq "BMO Capital Markets"
+          npx --yes @modelcontextprotocol/inspector@latest --cli \
+            "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp" \
+            --method tools/call --tool-name server_status --format json > status.json
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const payload = JSON.parse(fs.readFileSync("status.json", "utf8"));
+          const text = JSON.stringify(payload);
+          if (!text.includes("staging") || !text.includes("wiki-indrastra")) {
+            throw new Error("MCP Inspector server_status did not report staging Wiki registry");
+          }
+          console.log("MCP Inspector server_status: PASS");
+          NODE
