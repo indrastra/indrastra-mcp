@@ -33,6 +33,22 @@ The Wiki endpoint is a candidate configuration only. The current repository insp
 - OAI-PMH repositories
 - E-books/catalogue and other structured publishing sources, using adapters appropriate to their source format
 
+
+## Staging pre-migration baseline — 2 December 2026
+
+The connected Cloudflare staging database was inspected read-only before applying migration 0003:
+
+- Applied migrations: `0001_initial.sql`, `0002_articles_fts.sql`
+- Articles: 3,250
+- FTS rows: 3,250
+- Harvest runs: 16
+- Harvest-state rows: 2 (Atom and OAI-PMH)
+- Existing Atom checkpoint: `start-index=3251` URL cursor
+- Existing OAI-PMH last-success timestamp: `2026-12-02T06:00:24.767Z`
+- FTS query for `IndraStra`: 2,918 matches
+
+A D1 Time Travel bookmark was captured before migration: `00000013-00000000-00005135-3bdc202877ae19ecbe316cc9f6f9ba65`. A full `sqlite3_cli_only` export completed at that bookmark. The D1-compatible export format could not include the existing FTS5 virtual tables, so the SQLite CLI export is the full-schema archive. Migration 0003 has **not** been applied to staging.
+
 ## Migration safety
 
 Migration 0003 preserves article row IDs and existing harvested records, maps legacy Atom/OAI source values to stable source IDs, adds content type, recreates the external-content FTS5 table against the new articles table, restores maintenance triggers, and rebuilds the search index. It has not yet been applied or verified against staging. Apply and verify the migration in staging first. Do not apply to production before a staging migration check confirms row counts, FTS parity, search behavior, and harvest-state preservation.
