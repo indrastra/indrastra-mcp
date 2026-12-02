@@ -37,6 +37,7 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
 
   const sourcePriorities = await env.DB.prepare("SELECT source_id, priority FROM sources").all<{ source_id: string; priority: number }>();
   const priorityBySourceId = new Map(sourcePriorities.results.map((row) => [row.source_id, Number(row.priority)]));
+  const sourceIdFor = (article: NormalizedArticle) => article.source_id ?? (article.source === "oai-pmh" ? "indrastra-oai" : "indrastra-blog");
   const candidates = selectPreferredRecords(articles, priorityBySourceId);
   counts.unchanged += articles.length - candidates.length;
   const urls = candidates.map((article) => article.url);
