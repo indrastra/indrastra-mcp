@@ -77,7 +77,7 @@ export async function recordApiTokenUsage(
   tokenId: string,
   accountId: string,
   dailyQuota: number,
-): Promise<boolean> {
+): Promise<number | null> {
   const now = new Date().toISOString();
   const day = now.slice(0, 10);
   const quota = Math.max(1, Math.floor(dailyQuota));
@@ -91,7 +91,7 @@ export async function recordApiTokenUsage(
      RETURNING request_count`,
   ).bind(accountId, day, now, quota).first<{ request_count: number }>();
 
-  if (!accountUsage) return false;
+  if (!accountUsage) return null;
 
   await env.DB.batch([
     env.DB.prepare("UPDATE api_tokens SET last_used_at = ? WHERE id = ? AND status = 'active'").bind(now, tokenId),
@@ -103,5 +103,5 @@ export async function recordApiTokenUsage(
          last_request_at = excluded.last_request_at`,
     ).bind(tokenId, day, now),
   ]);
-  return true;
+  return accountUsage.request_count;
 }
