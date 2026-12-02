@@ -142,7 +142,7 @@ See [multi-source registry design](multi-source.md).
 - [x] Enforce per-token minute limits and account-wide daily quotas; multiple API tokens do not multiply the daily allowance.
 - [x] Add registration, verification, login, token issuance/revocation, and security audit events with 365-day retention.
 - [x] Add scheduled cleanup for expired email tokens, sessions, usage counters, and old audit events.
-- [x] Add a public operational status page at `/status`.
+- [x] Add a public operational status page at `/service-status`.
 - [ ] Complete an independent security review, abuse testing, and staging acceptance after the latest portal deployment.
 - [ ] Define administrative workflow for Institutional and Partner tier approval and changes.
 - [ ] Confirm final production quota policy before release.
