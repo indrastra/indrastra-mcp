@@ -72,7 +72,7 @@ header .wrap,main{max-width:1080px;margin:0 auto}header{background:var(--bg);col
 <a class="btn secondary" href="https://github.com/indrastra/indrastra-mcp/blob/main/README.md">README</a>
 </section>
 <section><h2>Limitations</h2><ul><li>Source availability and upstream metadata quality may affect results.</li><li>Harvesting is periodic; newly published or updated material may not be immediately available.</li><li>Only registered and enabled sources are included in ingestion.</li><li>MCP client compatibility must be confirmed through actual client testing.</li><li>This service is a retrieval interface, not an authoritative substitute for the original source.</li></ul></section>
-<section><h2>Access and support</h2><p>Registration and API access will be introduced as a separate portal after the access-management phase is implemented.</p><p>Support: <a href="mailto:support@indrastra.com">support@indrastra.com</a></p><a class="btn" href="https://github.com/indrastra/indrastra-mcp/issues">Report an issue</a></section>
+<section><h2>Access and support</h2><p>Register for an account or sign in to manage your IndraStra MCP API tokens. Verified API tokens are required for production MCP access.</p><a class="btn" href="/register">Register</a><a class="btn secondary" href="/login">Sign in</a><p>Support: <a href="mailto:support@indrastra.com">support@indrastra.com</a></p><a class="btn" href="https://github.com/indrastra/indrastra-mcp/issues">Report an issue</a></section>
 <footer><p>IndraStra MCP · IndraStra Global Publishing Solutions Inc. · <a href="https://www.indrastra.com/">IndraStra Global</a></p><p>Service stage: ${safeStage} · <a href="/health">Health endpoint</a></p></footer>
 </main></body></html>`;
 }
