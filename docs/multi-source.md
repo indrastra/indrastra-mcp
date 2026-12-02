@@ -10,7 +10,7 @@ Replace hard-coded ingestion endpoints with a registry-driven source model. Ever
 |---|---|---|---|---|---|---|
 | `indrastra-blog` | IndraStra Global | Atom | `https://www.indrastra.com/feeds/posts/default?alt=atom` | Enabled | Article | 6 hours |
 | `indrastra-oai` | IndraStra OAI-PMH | OAI-PMH | `https://oai.indrastra.com/` | Enabled | Article | 6 hours |
-| `wiki-indrastra` | Wiki@IndraStra | MediaWiki RecentChanges Atom | `https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=10&urlversion=1` | Enabled; first scheduled harvest pending | Wiki page | 6 hours |
+| `wiki-indrastra` | Wiki@IndraStra | MediaWiki RecentChanges Atom | `https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=10&urlversion=1` | Enabled; 10 pages imported with revision content | Wiki page | 6 hours |
 
 The registry is authoritative in staging. Production has not been migrated, and no production source has been enabled.
 
@@ -18,7 +18,7 @@ The registry is authoritative in staging. Production has not been migrated, and 
 
 1. **Registry:** D1 table `sources` is the authoritative list of ingestion sources.
 2. **Adapters:** Atom, RSS, OAI-PMH, and MediaWiki page-enrichment adapters normalize records into a shared schema.
-3. **Endpoint security:** HTTPS-only, approved IndraStra host allowlisting, redirect rejection, XML-like content-type validation, timeout, and a 1 MB response-size cap. Registry endpoints are not arbitrary URLs.
+3. **Endpoint security:** HTTPS-only, approved IndraStra host allowlisting, redirect rejection, XML-like content-type validation, timeout, and bounded response sizes: 1 MB for Atom/RSS with adaptive page-size reduction, and 8 MB for OAI-PMH. Registry endpoints are not arbitrary URLs.
 4. **Source-aware records:** Each record stores a normalized source type and stable `source_id`. Canonical URL remains the deduplication key.
 5. **Priority:** Lower numeric registry priority wins. Same-source refreshes are allowed; competing sources cannot overwrite a higher-priority record. In-batch duplicate canonical URLs are resolved deterministically.
 6. **Run state:** Checkpoints and run status are keyed to source IDs. Atom pagination checkpoints resume backfill. OAI-PMH resumption tokens are session-scoped and followed only within a harvest run.
@@ -57,7 +57,7 @@ Migration 0003 was applied to staging through Wrangler on 2 December 2026 at 08:
 
 The corpus, FTS row count, harvest history, and legacy checkpoints were preserved.
 
-The staging Worker was deployed as version `69a6051b-adc2-474b-90aa-236681eaf5bf` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is hourly (`0 * * * *`). Staging Worker Observability is enabled with invocation logs for diagnosing scheduled runs. Health, registry landing page, MCP initialize handshake, `tools/list`, and `server_status` JSON-RPC smoke tests passed. The independent MCP Inspector CLI also connected over Streamable HTTP, discovered all five tools, and successfully invoked `server_status`.
+The staging Worker was deployed as version `69a6051b-adc2-474b-90aa-236681eaf5bf` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is every six hours (`0 */6 * * *`). Staging Worker Observability is enabled with invocation logs for diagnosing scheduled runs. Health, registry landing page, MCP initialize handshake, `tools/list`, and `server_status` JSON-RPC smoke tests passed. The independent MCP Inspector CLI also connected over Streamable HTTP, discovered all five tools, and successfully invoked `server_status`.
 
 
 
@@ -65,7 +65,7 @@ The initial scheduled Wiki attempts exposed three runtime issues: Cloudflare Wor
 
 
 
-Eight failed Wiki attempts are recorded in the staging run history (24 total runs, including the 16 preserved legacy runs). They imported zero records. The corpus and FTS index remain at 3,250 rows each, and the two legacy harvest-state records remain intact. The Wiki source has been re-enabled in staging after the fix; its next hourly attempt is pending confirmation.
+Eight failed Wiki attempts remain in the staging run history, followed by a successful run that imported 10 Wiki pages with revision content. The current run history has 27 entries: 16 preserved legacy runs, 9 Wiki attempts (8 failed and 1 successful), and 2 later Atom/OAI-PMH failures. Staging now contains 3,260 articles and 3,260 FTS rows: 3,250 Blogger articles and 10 Wiki pages. The 12:00 UTC run on 2 December failed for Blogger Atom and OAI-PMH because responses exceeded the then-active 1 MB limits. Worker version 23 was deployed at 13:12 UTC with adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response cap. The next six-hour scheduled run is pending verification.
 
 ## Migration safety
 
