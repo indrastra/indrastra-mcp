@@ -59,6 +59,7 @@ describe("registry endpoint security", () => {
     expect(validateRegistryEndpoint("https://www.indrastra.com/feed").hostname).toBe("www.indrastra.com");
     expect(validateRegistryEndpoint("https://wiki.indrastra.com/api.php").hostname).toBe("wiki.indrastra.com");
     expect(validateRegistryEndpoint("https://oai.indrastra.com/").hostname).toBe("oai.indrastra.com");
+    expect(validateRegistryEndpoint("https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom").hostname).toBe("www.blogger.com");
   });
 
   it("rejects non-HTTPS endpoints", () => {
