@@ -37,6 +37,13 @@ describe("public landing page", () => {
     expect(html).toContain("/mcp");
   });
 
+  it("explains when email-dependent registration is not configured", () => {
+    const html = buildLandingPage("staging", [], false);
+    expect(html).toContain("Registration and sign-in are temporarily unavailable");
+    expect(html).toContain('href="/register"');
+    expect(html).toContain('href="/login"');
+  });
+
   it("renders a fallback when the registry is unavailable", () => {
     const html = buildLandingPage("development", []);
     expect(html).toContain("Source registry information is temporarily unavailable");
