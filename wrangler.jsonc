@@ -45,7 +45,10 @@
         "ZEPTOMAIL_FROM_NAME": "IndraStra MCP",
         "PORTAL_TERMS_VERSION": "legal-kit-current",
         "MCP_AUTH_REQUIRED": "false",
-        "APP_BASE_URL": "https://indrastra-mcp-staging.indrastra1.workers.dev"
+        "APP_BASE_URL": "https://indrastra-mcp-staging.indrastra1.workers.dev",
+        "COMMUNITY_DAILY_QUOTA": "10000",
+        "INSTITUTIONAL_DAILY_QUOTA": "100000",
+        "PARTNER_DAILY_QUOTA": "500000"
       },
       "d1_databases": [
         {
@@ -126,7 +129,10 @@
         "ZEPTOMAIL_FROM_NAME": "IndraStra MCP",
         "PORTAL_TERMS_VERSION": "legal-kit-current",
         "MCP_AUTH_REQUIRED": "true",
-        "APP_BASE_URL": "https://mcp.indrastra.com"
+        "APP_BASE_URL": "https://mcp.indrastra.com",
+        "COMMUNITY_DAILY_QUOTA": "10000",
+        "INSTITUTIONAL_DAILY_QUOTA": "100000",
+        "PARTNER_DAILY_QUOTA": "500000"
       },
       "d1_databases": [
         {
