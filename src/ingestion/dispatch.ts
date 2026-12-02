@@ -15,8 +15,16 @@ export type RegistryHarvestResult = {
  * Sources with new/unknown IDs or types fail closed until their adapter is
  * implemented and endpoint validation is completed.
  */
-export async function harvestRegisteredSources(env: Env): Promise<Record<string, RegistryHarvestResult>> {
-  const sources = await listRegisteredSources(env.DB, true);
+export function isSourceDue(source: { last_success_at?: string | null; harvest_interval_hours?: number | null }, now = Date.now()): boolean {
+  if (!source.last_success_at) return true;
+  const intervalHours = Math.max(1, Number(source.harvest_interval_hours) || 6);
+  const lastSuccess = Date.parse(source.last_success_at);
+  if (!Number.isFinite(lastSuccess)) return true;
+  return now - lastSuccess >= intervalHours * 60 * 60 * 1000;
+}
+
+export async function harvestRegisteredSources(env: Env, now = Date.now()): Promise<Record<string, RegistryHarvestResult>> {
+  const sources = (await listRegisteredSources(env.DB, true)).filter((source) => isSourceDue(source, now));
   const results: Record<string, RegistryHarvestResult> = {};
 
   for (const source of sources) {
