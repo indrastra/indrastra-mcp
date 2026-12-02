@@ -73,6 +73,93 @@ jobs:
           echo "${PAGE}" | grep -q "#0052D0"
           echo "${PAGE}" | grep -q "#EFEFEF"
           echo "${PAGE}" | grep -q "indrastra-mcp-transparent.png"
+      - name: Verify MCP protocol and all five tools
+        env:
+          MCP_URL: https://indrastra-mcp-staging.indrastra1.workers.dev/mcp
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+
+          const endpoint = process.env.MCP_URL;
+          async function rpc(id, method, params = {}) {
+            const response = await fetch(endpoint, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+                "MCP-Protocol-Version": "2025-11-25"
+              },
+              body: JSON.stringify({ jsonrpc: "2.0", id, method, params })
+            });
+            const raw = await response.text();
+            const dataLine = raw.split(/\\r?\\n/).find((line) => line.startsWith("data:"));
+            const payload = JSON.parse(dataLine ? dataLine.slice(5).trim() : raw);
+            assert.equal(response.ok, true, `${method} returned HTTP ${response.status}: ${raw}`);
+            assert.equal(payload.error, undefined, `${method} returned an MCP error: ${raw}`);
+            return payload.result;
+          }
+
+          const initialized = await rpc(1, "initialize", {
+            protocolVersion: "2025-11-25",
+            capabilities: {},
+            clientInfo: { name: "IndraStra staging acceptance", version: "1.0.0" }
+          });
+          assert.equal(initialized.serverInfo.name, "IndraStra MCP (Staging)");
+          assert.ok(initialized.capabilities?.tools);
+
+          const listed = await rpc(2, "tools/list");
+          const names = listed.tools.map((tool) => tool.name).sort();
+          assert.deepEqual(names, [
+            "get_article",
+            "get_harvest_status",
+            "get_latest_articles",
+            "search_indrastra",
+            "server_status"
+          ]);
+
+          const call = async (id, name, args) => {
+            const result = await rpc(id, "tools/call", { name, arguments: args });
+            const text = result.content?.find((item) => item.type === "text")?.text;
+            assert.ok(text, `${name} returned no text content`);
+            return JSON.parse(text);
+          };
+
+          const status = await call(3, "server_status", {});
+          assert.equal(status.status, "available");
+          assert.ok(status.indexed_article_count >= 1);
+
+          const search = await call(4, "search_indrastra", {
+            query: "BMO",
+            limit: 3,
+            source_id: "wiki-indrastra",
+            content_type: "wiki-page"
+          });
+          assert.ok(search.result_count >= 1, "Wiki FTS search did not return the expected BMO page");
+
+          const latest = await call(5, "get_latest_articles", {
+            limit: 3,
+            source_id: "wiki-indrastra",
+            content_type: "wiki-page"
+          });
+          assert.ok(latest.result_count >= 1);
+
+          const article = await call(6, "get_article", { url: search.results[0].url });
+          assert.equal(article.found, true);
+          assert.ok(article.article.content);
+
+          const harvest = await call(7, "get_harvest_status", { limit: 5 });
+          assert.ok(Array.isArray(harvest.recent_runs));
+          assert.ok(Array.isArray(harvest.source_state));
+
+          console.log(JSON.stringify({
+            protocol: initialized.protocolVersion,
+            tools: names,
+            status: "passed",
+            indexed_articles: status.indexed_article_count,
+            wiki_search_results: search.result_count,
+            latest_wiki_results: latest.result_count
+          }, null, 2));
+          NODE
       - name: Restore six-hour Cron after migration/deploy failure
         if: always()
         env:
