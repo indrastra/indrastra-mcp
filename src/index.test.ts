@@ -267,7 +267,7 @@ describe("MCP HTTP transport acceptance", () => {
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain("Service status");
-    expect(html).toContain("Article / FTS index integrity");
+    expect(html).toContain("Article / FTS index row-count parity");
     expect(html).toContain("Enabled ingestion sources");
   });
 
