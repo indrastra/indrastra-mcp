@@ -126,9 +126,29 @@ export default {
             { status: 429, headers: { "Retry-After": "60" } },
           );
         }
-        ctx.waitUntil(recordApiTokenUsage(env, apiToken.id).catch((error) => {
+        const configuredQuota = apiToken.tier === "institutional"
+          ? env.INSTITUTIONAL_DAILY_QUOTA
+          : apiToken.tier === "partner"
+            ? env.PARTNER_DAILY_QUOTA
+            : env.COMMUNITY_DAILY_QUOTA;
+        const defaults = { community: 10_000, institutional: 100_000, partner: 500_000 };
+        const dailyQuota = Math.max(1, Math.floor(Number(configuredQuota) || defaults[apiToken.tier]));
+        let withinDailyQuota: boolean;
+        try {
+          withinDailyQuota = await recordApiTokenUsage(env, apiToken.id, dailyQuota);
+        } catch (error) {
           console.error(JSON.stringify({ event: "api_token_usage_record_failed", error: String(error) }));
-        }));
+          return Response.json({ error: "API usage accounting is temporarily unavailable." }, { status: 503 });
+        }
+        if (!withinDailyQuota) {
+          const now = new Date();
+          const nextUtcDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+          const retryAfter = Math.max(1, Math.ceil((nextUtcDay - now.getTime()) / 1000));
+          return Response.json(
+            { error: "API token daily request quota exceeded. Quota resets at 00:00 UTC." },
+            { status: 429, headers: { "Retry-After": String(retryAfter) } },
+          );
+        }
       }
     }
 
