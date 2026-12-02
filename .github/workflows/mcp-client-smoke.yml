@@ -1,0 +1,46 @@
+name: MCP Client Protocol Smoke Test
+
+on:
+  push:
+    branches: [feature/multi-source-registry]
+    paths:
+      - .github/workflows/mcp-client-smoke.yml
+
+permissions:
+  contents: read
+
+jobs:
+  mcp-client-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Initialize MCP session
+        run: |
+          RESPONSE="$(curl --fail-with-body --silent --show-error \
+            -X POST "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json, text/event-stream" \
+            --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"mcp-protocol-smoke","version":"1.0.0"}}}')"
+          printf '%s' "${RESPONSE}" | grep -Fq "IndraStra MCP (Staging)"
+          printf '%s' "${RESPONSE}" | grep -Fq "protocolVersion"
+
+      - name: Verify MCP tools list
+        run: |
+          RESPONSE="$(curl --fail-with-body --silent --show-error \
+            -X POST "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json, text/event-stream" \
+            --data '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}')"
+          printf '%s' "${RESPONSE}" | grep -Fq "search_indrastra"
+          printf '%s' "${RESPONSE}" | grep -Fq "get_latest_articles"
+          printf '%s' "${RESPONSE}" | grep -Fq "get_harvest_status"
+
+      - name: Verify server_status tool call
+        run: |
+          RESPONSE="$(curl --fail-with-body --silent --show-error \
+            -X POST "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json, text/event-stream" \
+            --data '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"server_status","arguments":{}}}')"
+          printf '%s' "${RESPONSE}" | grep -Fq "deployment_stage"
+          printf '%s' "${RESPONSE}" | grep -Fq "staging"
+          printf '%s' "${RESPONSE}" | grep -Fq "wiki-indrastra"
