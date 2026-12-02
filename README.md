@@ -16,6 +16,7 @@ IndraStra MCP is a Model Context Protocol (MCP) server that provides AI assistan
 - Migrations `0001` through `0005` are applied to staging only. Migrations 0004–0005 add the registration portal, hashed sessions/API tokens, usage accounting and account-wide daily quotas.
 - Staging contains 3,260 articles and 3,260 FTS5 rows: 3,250 Blogger articles and 10 Wiki pages with revision content.
 - The source registry contains three enabled sources: IndraStra Global Atom, IndraStra OAI-PMH, and Wiki@IndraStra.
+- Blogger historical backfill is not complete: its preserved checkpoint is `start-index=3251&max-results=50`, following an earlier source estimate of approximately 5,216 posts. The adaptive page-size fix must be verified on the next scheduled run; subsequent six-hour runs will continue the backfill in bounded batches.
 - Staging Cron runs every six hours (`0 */6 * * *`); each source has its own six-hour harvest interval.
 - The first successful Wiki harvest imported 10 pages with revision content. An FTS search for `BMO` returned the expected Wiki page.
 - The 2 December 12:00 UTC Blogger and OAI-PMH runs failed at the then-active 1 MB response limit. Adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response budget have since been deployed. The next scheduled run is required to verify recovery and live repeat-harvest idempotency.
