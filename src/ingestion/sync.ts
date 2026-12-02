@@ -286,7 +286,7 @@ export async function harvestOaiPmh(env: Env): Promise<{ seen: number; added: nu
 const MAX_REGISTRY_FEED_BYTES = 1_000_000;
 const MAX_REGISTRY_OAI_BYTES = 8_000_000;
 const MAX_REGISTRY_FEED_PAGES = 8;
-const REGISTRY_ALLOWED_HOSTS = new Set(["www.indrastra.com", "indrastra.com", "wiki.indrastra.com", "oai.indrastra.com"]);
+const REGISTRY_ALLOWED_HOSTS = new Set(["www.indrastra.com", "indrastra.com", "www.blogger.com", "blogger.com", "wiki.indrastra.com", "oai.indrastra.com"]);
 
 export function validateRegistryEndpoint(urlValue: string): URL {
   const url = new URL(urlValue);
