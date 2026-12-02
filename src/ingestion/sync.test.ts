@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseAtomFeed } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
 import { fetchRegistryResponse, getRegistryCheckpoint, setRegistryCheckpoint, validateRegistryEndpoint } from "./sync";
