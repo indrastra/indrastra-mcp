@@ -55,6 +55,7 @@ header .wrap,main{max-width:1080px;margin:0 auto}header{background:var(--bg);col
 <p>Read-only, source-traceable access to IndraStra publications and knowledge resources through the Model Context Protocol (MCP), designed for compatible AI clients and research workflows.</p>
 <a class="btn" href="/mcp">MCP endpoint</a>
 <a class="btn secondary" href="https://github.com/indrastra/indrastra-mcp">GitHub repository</a>
+<a class="btn secondary" href="/status">Service status</a>
 </div></header>
 <main>
 <div class="grid">
