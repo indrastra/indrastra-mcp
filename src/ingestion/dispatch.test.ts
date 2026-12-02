@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { harvestRegisteredSources } from "./dispatch";
+import { harvestRegisteredSources, isSourceDue } from "./dispatch";
 import type { Env } from "../utils/env";
 
 const { listRegisteredSources, harvestAtom, harvestRegistryFeed, harvestRegistryOaiPmh } = vi.hoisted(() => ({
@@ -17,6 +17,16 @@ vi.mock("./sync", () => ({
 }));
 
 const env = { DB: {} } as unknown as Env;
+
+describe("source interval scheduling", () => {
+  const now = Date.parse("2026-12-02T12:00:00.000Z");
+  it("runs sources with no successful harvest", () => expect(isSourceDue({ last_success_at: null, harvest_interval_hours: 6 }, now)).toBe(true));
+  it("waits until the configured interval has elapsed", () => {
+    expect(isSourceDue({ last_success_at: "2026-12-02T07:00:00.000Z", harvest_interval_hours: 6 }, now)).toBe(false);
+    expect(isSourceDue({ last_success_at: "2026-12-02T05:59:59.000Z", harvest_interval_hours: 6 }, now)).toBe(true);
+  });
+  it("treats invalid timestamps as due", () => expect(isSourceDue({ last_success_at: "invalid", harvest_interval_hours: 6 }, now)).toBe(true));
+});
 
 describe("registry harvest dispatcher", () => {
   beforeEach(() => {
