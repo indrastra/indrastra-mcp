@@ -67,6 +67,21 @@ describe("registry harvest dispatcher", () => {
     expect(harvestRegistryFeed).toHaveBeenCalledTimes(1);
   });
 
+  it("allows a failed source to recover on the next scheduled dispatch", async () => {
+    listRegisteredSources.mockResolvedValue([
+      { source_id: "recovering", source_type: "rss", endpoint_url: "https://www.indrastra.com/recovering", content_type: "article" },
+    ]);
+    harvestRegistryFeed.mockRejectedValueOnce(new Error("temporary network failure"))
+      .mockResolvedValueOnce({ added: 1 });
+
+    const failed = await harvestRegisteredSources(env);
+    const recovered = await harvestRegisteredSources(env);
+
+    expect(failed.recovering.status).toBe("failed");
+    expect(recovered.recovering.status).toBe("success");
+    expect(harvestRegistryFeed).toHaveBeenCalledTimes(2);
+  });
+
   it("isolates source failures so later sources still run", async () => {
     listRegisteredSources.mockResolvedValue([
       { source_id: "bad", source_type: "rss", endpoint_url: "https://www.indrastra.com/bad", content_type: "article" },
