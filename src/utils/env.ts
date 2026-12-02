@@ -1,3 +1,7 @@
+export interface RateLimitBinding {
+  limit(options: { key: string; delta?: number }): Promise<{ success: boolean }>;
+}
+
 export interface Env {
   DB: D1Database;
   MCP_SERVER_NAME?: string;
@@ -6,4 +10,16 @@ export interface Env {
   OAI_PMH_BASE_URL?: string;
   DEPLOYMENT_STAGE?: string;
   HARVEST_TRIGGER_TOKEN?: string;
+  MCP_AUTH_REQUIRED?: string;
+  APP_BASE_URL?: string;
+  TERMS_URL?: string;
+  PRIVACY_URL?: string;
+  ZEPTOMAIL_API_KEY?: string;
+  ZEPTOMAIL_FROM_EMAIL?: string;
+  ZEPTOMAIL_FROM_NAME?: string;
+  MCP_COMMUNITY_RATE_LIMITER?: RateLimitBinding;
+  MCP_INSTITUTIONAL_RATE_LIMITER?: RateLimitBinding;
+  MCP_PARTNER_RATE_LIMITER?: RateLimitBinding;
+  REGISTRATION_RATE_LIMITER?: RateLimitBinding;
+  EMAIL_RATE_LIMITER?: RateLimitBinding;
 }
