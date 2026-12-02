@@ -45,6 +45,32 @@ describe("MediaWiki page enrichment", () => {
     expect(result[0].abstract).toBe("RecentChanges summary");
   });
 
+  it("uses the canonical page title from the RecentChanges revision URL", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      query: { pages: [{
+        title: "Treatment and refining charges",
+        revisions: [{ timestamp: "2026-12-01T18:58:06Z", slots: { main: { content: "Canonical page content." } } }],
+      }] },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const feed = `<feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <id>https://wiki.indrastra.com/index.php?title=Treatment_and_refining_charges&amp;diff=1370&amp;oldid=0</id>
+        <title>Treatment and Refining Charges</title>
+        <link rel="alternate" href="https://wiki.indrastra.com/index.php?title=Treatment_and_refining_charges&amp;diff=1370&amp;oldid=0"/>
+        <updated>2026-12-01T18:58:06Z</updated>
+        <summary>Created page</summary>
+      </entry>
+    </feed>`;
+
+    const result = await parseAndEnrichWikiFeed(feed);
+    const requestUrl = new URL(String(fetchMock.mock.calls[0][0]));
+
+    expect(requestUrl.searchParams.get("titles")).toBe("Treatment and refining charges");
+    expect(result[0].source_identifier).toBe("Treatment and refining charges");
+    expect(result[0].title).toBe("Treatment and refining charges");
+    expect(result[0].content).toBe("Canonical page content.");
+  });
+
   it("leaves missing pages safely un-enriched", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
       query: { pages: [{ title: "Missing page", missing: true }] },
