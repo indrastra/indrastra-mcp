@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DB = sqlite3.connect(":memory:")
 DB.row_factory = sqlite3.Row
+DB.execute("PRAGMA foreign_keys = ON")
 
 for migration in ("0001_initial.sql", "0002_articles_fts.sql"):
     DB.executescript((ROOT / "migrations" / migration).read_text())
@@ -81,5 +82,71 @@ assert run["source_id"] == "indrastra-blog" and run["status"] == "success" and r
 state = DB.execute("SELECT source_id, checkpoint FROM harvest_state").fetchone()
 assert state["source_id"] == "indrastra-blog" and state["checkpoint"] == "start-index=451"
 
-print("Migration 0003 fixture validation: PASS")
-print("Preserved article rowids, metadata, content, source/run/state mapping, FTS rebuild, and FTS triggers.")
+# Registration portal migration is additive and introduces only account/security tables.
+DB.executescript((ROOT / "migrations" / "0004_registration_portal.sql").read_text())
+portal_tables = {
+    row[0] for row in DB.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    )
+}
+assert {
+    "accounts", "email_action_tokens", "account_sessions",
+    "api_tokens", "api_token_usage", "account_events",
+}.issubset(portal_tables)
+
+account_id = "portal-test-account"
+now = "2026-12-02T00:00:00Z"
+DB.execute("""
+INSERT INTO accounts (
+  id, email, full_name, access_purpose, terms_version,
+  terms_accepted_at, created_at, updated_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+""", (
+    account_id, "researcher@example.org", "Portal Test",
+    "Research and retrieval testing", "legal-kit-current", now, now, now,
+))
+# Email addresses are unique case-insensitively.
+try:
+    DB.execute("""
+    INSERT INTO accounts (
+      id, email, full_name, access_purpose, terms_version,
+      terms_accepted_at, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        "duplicate-account", "RESEARCHER@example.org", "Duplicate",
+        "Test", "legal-kit-current", now, now, now,
+    ))
+    raise AssertionError("Case-insensitive duplicate email was accepted")
+except sqlite3.IntegrityError:
+    pass
+
+DB.execute("""
+INSERT INTO email_action_tokens (id, account_id, token_hash, purpose, expires_at, created_at)
+VALUES ('email-token', ?, 'hash-email', 'verify_email', '2026-12-03T00:00:00Z', ?)
+""", (account_id, now))
+DB.execute("""
+INSERT INTO account_sessions (id, account_id, token_hash, expires_at, created_at, last_seen_at)
+VALUES ('session-token', ?, 'hash-session', '2026-12-30T00:00:00Z', ?, ?)
+""", (account_id, now, now))
+DB.execute("""
+INSERT INTO api_tokens (id, account_id, name, token_prefix, token_hash, created_at)
+VALUES ('api-token', ?, 'Test token', 'is_test_abc', 'hash-api', ?)
+""", (account_id, now))
+DB.execute("""
+INSERT INTO api_token_usage (token_id, usage_date, request_count, last_request_at)
+VALUES ('api-token', '2026-12-02', 3, ?)
+""", (now,))
+DB.execute("""
+INSERT INTO account_events (account_id, event_type, metadata_json, created_at)
+VALUES (?, 'test_event', '{}', ?)
+""", (account_id, now))
+assert DB.execute("SELECT request_count FROM api_token_usage WHERE token_id='api-token'").fetchone()[0] == 3
+
+# Account deletion cascades credentials/sessions but preserves an anonymized audit event.
+DB.execute("DELETE FROM accounts WHERE id=?", (account_id,))
+for table in ("email_action_tokens", "account_sessions", "api_tokens", "api_token_usage"):
+    assert DB.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0, f"{table} did not cascade"
+assert DB.execute("SELECT account_id FROM account_events WHERE event_type='test_event'").fetchone()[0] is None
+
+print("Migrations 0003 and 0004 fixture validation: PASS")
+print("Preserved article rowids, metadata, content, source/run/state mapping, FTS rebuild, FTS triggers, and portal schema constraints.")
