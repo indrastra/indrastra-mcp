@@ -32,6 +32,10 @@ describe("portal security helpers", () => {
     });
     expect(readCookie(request, "__Host-session")).toBe("abc/123");
     expect(readCookie(request, "missing")).toBeNull();
+    const malformed = new Request("https://mcp.example.test/", {
+      headers: { Cookie: "__Host-session=%E0%A4%A" },
+    });
+    expect(readCookie(malformed, "__Host-session")).toBeNull();
   });
 
   it("accepts only bearer tokens with the expected format", () => {
