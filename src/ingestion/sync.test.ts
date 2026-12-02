@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseAtomFeed } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
-import { fetchRegistryFeed, fetchRegistryOai, fetchRegistryResponse, getRegistryCheckpoint, setRegistryCheckpoint, validateRegistryEndpoint } from "./sync";
+import { fetchRegistryFeed, fetchRegistryOai, fetchRegistryResponse, getRegistryCheckpoint, setRegistryCheckpoint, upsertArticlesBatch, validateRegistryEndpoint } from "./sync";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -35,7 +35,7 @@ describe("OAI-PMH parser", () => {
   });
 });
 
-import { parseFeed } from "./atom";
+import { parseFeed, type NormalizedArticle } from "./atom";
 
 describe("Generic feed parser", () => {
   it("parses RSS and assigns registry metadata", () => {
@@ -149,6 +149,127 @@ describe("registry response budgets", () => {
     await expect(fetchRegistryOai(
       "https://oai.indrastra.com/?verb=ListRecords&metadataPrefix=oai_dc",
     )).rejects.toThrow("Registry OAI-PMH response exceeds the 8 MB safety limit.");
+  });
+});
+
+
+describe("content-hash upsert idempotency", () => {
+  function createDatabase(initial: Array<{ url: string; content_hash: string; source: string; source_id: string }> = []) {
+    const records = new Map(initial.map((row) => [row.url, { ...row }]));
+    const priorities = [
+      { source_id: "primary", priority: 1 },
+      { source_id: "indrastra-blog", priority: 10 },
+      { source_id: "secondary", priority: 20 },
+    ];
+    const batches: unknown[][] = [];
+    const DB = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            return {
+              sql,
+              values,
+              async all() {
+                if (sql.startsWith("SELECT source_id, priority FROM sources")) {
+                  return { results: priorities };
+                }
+                if (sql.startsWith("SELECT url, content_hash, source, source_id FROM articles")) {
+                  return {
+                    results: (values as string[])
+                      .map((url) => records.get(url))
+                      .filter((row): row is NonNullable<typeof row> => Boolean(row)),
+                  };
+                }
+                throw new Error("Unexpected query in idempotency test: " + sql);
+              },
+            };
+          },
+        };
+      },
+      async batch(statements: Array<{ values: unknown[] }>) {
+        for (const statement of statements) {
+          batches.push(statement.values);
+          const [id, source, source_id, content_type, source_identifier, title, author,
+            publication_date, updated_date, abstract, content, url, categories_json,
+            ark_identifier, source_datestamp, last_harvested, content_hash] = statement.values;
+          records.set(String(url), {
+            url: String(url),
+            content_hash: String(content_hash),
+            source: String(source),
+            source_id: String(source_id),
+          });
+          void [id, content_type, source_identifier, title, author, publication_date,
+            updated_date, abstract, content, categories_json, ark_identifier,
+            source_datestamp, last_harvested];
+        }
+      },
+    };
+    return { DB: DB as never, records, batches };
+  }
+
+  function article(title: string, content: string, sourceId = "indrastra-blog"): NormalizedArticle {
+    return {
+      id: "unused",
+      source: "atom",
+      source_id: sourceId,
+      content_type: "article",
+      source_identifier: null,
+      title,
+      author: null,
+      publication_date: "2026-12-02T00:00:00Z",
+      updated_date: "2026-12-02T00:00:00Z",
+      abstract: null,
+      content,
+      url: "https://www.indrastra.com/2026/12/example.html",
+      categories: ["Research"],
+      ark_identifier: null,
+      source_datestamp: null,
+      last_harvested: "2026-12-02T00:00:00Z",
+      content_hash: null,
+    };
+  }
+
+  it("adds once and treats an identical repeat harvest as unchanged", async () => {
+    const db = createDatabase();
+    const env = { DB: db.DB } as never;
+    const record = article("Example", "<p>Original content</p>");
+
+    await expect(upsertArticlesBatch(env, [record])).resolves.toMatchObject({
+      seen: 1, added: 1, updated: 0, unchanged: 0,
+    });
+    await expect(upsertArticlesBatch(env, [record])).resolves.toMatchObject({
+      seen: 1, added: 0, updated: 0, unchanged: 1,
+    });
+    expect(db.batches).toHaveLength(1);
+    expect(db.records.size).toBe(1);
+  });
+
+  it("updates changed content from the same source without creating a duplicate", async () => {
+    const db = createDatabase();
+    const env = { DB: db.DB } as never;
+
+    await upsertArticlesBatch(env, [article("Example", "<p>Original content</p>")]);
+    await expect(upsertArticlesBatch(env, [article("Example", "<p>Revised content</p>")])).resolves.toMatchObject({
+      seen: 1, added: 0, updated: 1, unchanged: 0,
+    });
+    expect(db.records.size).toBe(1);
+    expect(db.batches).toHaveLength(2);
+  });
+
+  it("does not let a lower-priority source overwrite the preferred source", async () => {
+    const db = createDatabase([{
+      url: "https://www.indrastra.com/2026/12/example.html",
+      content_hash: "existing-hash",
+      source: "atom",
+      source_id: "primary",
+    }]);
+    const env = { DB: db.DB } as never;
+
+    await expect(upsertArticlesBatch(env, [article("Competing copy", "<p>Other content</p>", "secondary")])).resolves.toMatchObject({
+      seen: 1, added: 0, updated: 0, unchanged: 1,
+    });
+    expect(db.batches).toHaveLength(0);
+    expect(db.records.get("https://www.indrastra.com/2026/12/example.html")?.source_id).toBe("primary");
   });
 });
 
