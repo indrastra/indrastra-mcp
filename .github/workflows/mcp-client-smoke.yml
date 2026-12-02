@@ -41,3 +41,12 @@ jobs:
           printf '%s' "${RESPONSE}" | grep -Fq "deployment_stage"
           printf '%s' "${RESPONSE}" | grep -Fq "staging"
           printf '%s' "${RESPONSE}" | grep -Fq "wiki-indrastra"
+
+      - name: Verify source and content-type filtered Wiki search
+        run: |
+          RESPONSE="$(curl --fail-with-body --silent --show-error \
+            -X POST "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json, text/event-stream" \
+            --data '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search_indrastra","arguments":{"query":"BMO Capital Markets","limit":5,"source_id":"wiki-indrastra","content_type":"wiki-page"}}}')"
+          printf '%s' "${RESPONSE}" | grep -Fq "BMO Capital Markets"
