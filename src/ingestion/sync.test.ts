@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseAtomFeed } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
-import { getRegistryCheckpoint, setRegistryCheckpoint, validateRegistryEndpoint } from "./sync";
+import { fetchRegistryResponse, getRegistryCheckpoint, setRegistryCheckpoint, validateRegistryEndpoint } from "./sync";
 
 describe("Atom parser", () => {
   it("normalizes entry metadata and next-page link", () => {
@@ -75,6 +75,28 @@ describe("registry endpoint security", () => {
 
   it("rejects malformed URLs", () => {
     expect(() => validateRegistryEndpoint("not-a-url")).toThrow();
+  });
+});
+
+describe("registry fetch redirect policy", () => {
+  it("rejects redirects without following them", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, {
+      status: 302,
+      headers: { location: "https://attacker.example/redirect" },
+    }));
+
+    await expect(fetchRegistryResponse("https://wiki.indrastra.com/api.php", {}))
+      .rejects.toThrow("Registry endpoint redirects are not allowed.");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://wiki.indrastra.com/api.php",
+      expect.objectContaining({ redirect: "manual" }),
+    );
+  });
+
+  it("allows a successful response from an approved endpoint", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("ok", { status: 200 }));
+    const response = await fetchRegistryResponse("https://wiki.indrastra.com/api.php", {});
+    await expect(response.text()).resolves.toBe("ok");
   });
 });
 
