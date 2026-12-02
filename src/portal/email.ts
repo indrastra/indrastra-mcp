@@ -36,6 +36,7 @@ export async function sendPortalEmail(
 
   const response = await fetch(apiUrl.toString(), {
     method: "POST",
+    redirect: "manual",
     headers: {
       Authorization: `Zoho-enczapikey ${env.ZEPTOMAIL_API_KEY}`,
       Accept: "application/json",
@@ -53,6 +54,11 @@ export async function sendPortalEmail(
     }),
     signal: AbortSignal.timeout(10_000),
   });
+
+  if ((response.status >= 300 && response.status < 400) || response.redirected) {
+    await response.body?.cancel();
+    throw new PortalEmailDeliveryError(response.status);
+  }
 
   if (!response.ok) {
     await response.body?.cancel();
