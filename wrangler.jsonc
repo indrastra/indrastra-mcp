@@ -24,6 +24,16 @@
   "env": {
     "staging": {
       "name": "indrastra-mcp-staging",
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "logs": {
+          "enabled": true,
+          "invocation_logs": true,
+          "head_sampling_rate": 1,
+          "redact_query_string": true
+        }
+      },
       "vars": {
         "MCP_SERVER_NAME": "IndraStra MCP (Staging)",
         "MCP_SERVER_VERSION": "0.1.0-staging",
