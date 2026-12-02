@@ -143,6 +143,7 @@ See [multi-source registry design](multi-source.md).
 - [x] Add registration, verification, login, token issuance/revocation, and security audit events with 365-day retention.
 - [x] Add scheduled cleanup for expired email tokens, sessions, usage counters, and old audit events.
 - [x] Add a public operational status page at `/service-status`.
+- [x] Pass live staging acceptance for registration/login pages, public status, session-gated dashboard, bearer-token authentication, D1 usage accounting, and account-wide daily quota rejection; temporary test account and token were deleted.
 - [ ] Complete an independent security review, abuse testing, and staging acceptance after the latest portal deployment.
 - [ ] Define administrative workflow for Institutional and Partner tier approval and changes.
 - [ ] Confirm final production quota policy before release.
