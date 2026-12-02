@@ -312,6 +312,55 @@ async function handleDashboard(request: Request, env: Env): Promise<Response> {
   return htmlResponse(dashboardPage(env, account, result.results));
 }
 
+
+async function handleAccountExport(request: Request, env: Env): Promise<Response> {
+  const account = await getPortalAccount(request, env);
+  if (!account) return redirect("/login");
+
+  const [details, tokens, usage, events] = await Promise.all([
+    env.DB.prepare(
+      `SELECT id, email, full_name, organization, access_purpose, status, tier,
+              terms_version, terms_accepted_at, created_at, updated_at, verified_at
+       FROM accounts WHERE id = ? LIMIT 1`,
+    ).bind(account.id).first<Record<string, unknown>>(),
+    env.DB.prepare(
+      `SELECT id, name, token_prefix, status, created_at, last_used_at, revoked_at
+       FROM api_tokens WHERE account_id = ? ORDER BY created_at DESC`,
+    ).bind(account.id).all<Record<string, unknown>>(),
+    env.DB.prepare(
+      `SELECT u.token_id, t.name AS token_name, u.usage_date, u.request_count, u.last_request_at
+       FROM api_token_usage u JOIN api_tokens t ON t.id = u.token_id
+       WHERE t.account_id = ? ORDER BY u.usage_date DESC`,
+    ).bind(account.id).all<Record<string, unknown>>(),
+    env.DB.prepare(
+      `SELECT event_type, metadata_json, created_at
+       FROM account_events WHERE account_id = ? ORDER BY created_at DESC LIMIT 1000`,
+    ).bind(account.id).all<Record<string, unknown>>(),
+  ]);
+
+  await audit(env, account.id, "account_data_exported");
+  const payload = {
+    exported_at: new Date().toISOString(),
+    account: details,
+    api_tokens: tokens.results,
+    api_token_usage: usage.results,
+    account_events: events.results,
+    exclusions: [
+      "Raw API token values are never stored and cannot be exported.",
+      "Session credentials, email action tokens and token hashes are excluded.",
+    ],
+  };
+  return new Response(JSON.stringify(payload, null, 2), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="indrastra-mcp-account-export.json"',
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
+}
+
 async function handleCreateToken(request: Request, env: Env): Promise<Response> {
   if (!isSameOriginPost(request)) return htmlResponse(portalMessagePage(env, "Token creation failed", "Request origin could not be verified.", true), 403);
   const account = await getPortalAccount(request, env);
@@ -380,13 +429,14 @@ export async function handlePortalRequest(request: Request, env: Env): Promise<R
   }
   if (route === "/api/login/continue" && request.method === "POST") return handleLoginContinue(request, env);
   if (route === "/dashboard" && request.method === "GET") return handleDashboard(request, env);
+  if (route === "/account/export" && request.method === "GET") return handleAccountExport(request, env);
   if (route === "/api/tokens" && request.method === "POST") return handleCreateToken(request, env);
   if (route === "/api/tokens/revoke" && request.method === "POST") return handleRevokeToken(request, env);
   if (route === "/logout" && request.method === "POST") return handleLogout(request, env);
 
   const portalPaths = new Set([
     "/register", "/api/register", "/verify", "/api/verify", "/login", "/api/login",
-    "/login/continue", "/api/login/continue", "/dashboard", "/api/tokens",
+    "/login/continue", "/api/login/continue", "/dashboard", "/account/export", "/api/tokens",
     "/api/tokens/revoke", "/logout",
   ]);
   if (portalPaths.has(route)) {
