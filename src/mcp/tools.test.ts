@@ -88,6 +88,17 @@ describe("MCP tool registration and handlers", () => {
     expect(schema.safeParse({ url: "https://www.indrastra.com/example", record_id: "abc" }).success).toBe(false);
   });
 
+
+  it("returns complete article content without an arbitrary 30,000-character truncation", async () => {
+    const fullContent = "<article>" + "x".repeat(40000) + "</article>";
+    const first = vi.fn().mockResolvedValue({ id: "record-1", content: fullContent });
+    prepare.mockReturnValue({ bind: vi.fn().mockReturnValue({ first }) });
+    const result = payload(await invoke("get_article", { record_id: "record-1" }));
+    const article = result.article as Record<string, unknown>;
+    expect(article.content).toBe(fullContent);
+    expect(article.content_truncated).toBeUndefined();
+  });
+
   it("reports degraded status when the database schema is unavailable without leaking errors", async () => {
     prepare.mockImplementation(() => { throw new Error("sensitive database detail"); });
     const result = payload(await invoke("server_status"));
