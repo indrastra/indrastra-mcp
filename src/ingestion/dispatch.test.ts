@@ -53,6 +53,20 @@ describe("registry harvest dispatcher", () => {
     expect(result["indrastra-blog"].status).toBe("success");
   });
 
+  it("skips sources whose configured interval has not elapsed", async () => {
+    listRegisteredSources.mockResolvedValue([
+      { source_id: "recent", source_type: "rss", endpoint_url: "https://www.indrastra.com/recent", content_type: "article", harvest_interval_hours: 6, last_success_at: "2026-12-02T11:00:00.000Z" },
+      { source_id: "due", source_type: "rss", endpoint_url: "https://www.indrastra.com/due", content_type: "article", harvest_interval_hours: 6, last_success_at: "2026-12-02T05:00:00.000Z" },
+    ]);
+    harvestRegistryFeed.mockResolvedValue({ added: 1 });
+
+    const result = await harvestRegisteredSources(env, Date.parse("2026-12-02T12:00:00.000Z"));
+
+    expect(result.recent).toBeUndefined();
+    expect(result.due.status).toBe("success");
+    expect(harvestRegistryFeed).toHaveBeenCalledTimes(1);
+  });
+
   it("isolates source failures so later sources still run", async () => {
     listRegisteredSources.mockResolvedValue([
       { source_id: "bad", source_type: "rss", endpoint_url: "https://www.indrastra.com/bad", content_type: "article" },
