@@ -135,7 +135,7 @@ export default {
         const dailyQuota = Math.max(1, Math.floor(Number(configuredQuota) || defaults[apiToken.tier]));
         let withinDailyQuota: boolean;
         try {
-          withinDailyQuota = await recordApiTokenUsage(env, apiToken.id, dailyQuota);
+          withinDailyQuota = await recordApiTokenUsage(env, apiToken.id, apiToken.account_id, dailyQuota);
         } catch (error) {
           console.error(JSON.stringify({ event: "api_token_usage_record_failed", error: String(error) }));
           return Response.json({ error: "API usage accounting is temporarily unavailable." }, { status: 503 });
