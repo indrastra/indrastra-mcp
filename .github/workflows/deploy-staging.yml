@@ -151,6 +151,22 @@ jobs:
           assert.ok(Array.isArray(harvest.recent_runs));
           assert.ok(Array.isArray(harvest.source_state));
 
+          const base = new URL(endpoint).origin;
+          const [registerResponse, loginResponse, statusResponse, dashboardResponse] = await Promise.all([
+            fetch(base + "/register"),
+            fetch(base + "/login"),
+            fetch(base + "/status"),
+            fetch(base + "/dashboard", { redirect: "manual" })
+          ]);
+          assert.equal(registerResponse.status, 200);
+          assert.ok((await registerResponse.text()).includes("Terms of Service"));
+          assert.equal(loginResponse.status, 200);
+          assert.ok((await loginResponse.text()).includes("one-time sign-in link"));
+          assert.equal(statusResponse.status, 200);
+          assert.ok((await statusResponse.text()).includes("Service status"));
+          assert.equal(dashboardResponse.status, 303);
+          assert.equal(dashboardResponse.headers.get("location"), "/login");
+
           console.log(JSON.stringify({
             protocol: initialized.protocolVersion,
             tools: names,
