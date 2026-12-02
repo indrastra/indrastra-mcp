@@ -58,7 +58,7 @@ footer{border-top:1px solid var(--line);margin-top:28px;padding:16px 0;color:var
 <div class="grid">
 <div class="card"><div class="value">${articleCount.toLocaleString()}</div><div class="label">Stored articles and knowledge records</div></div>
 <div class="card"><div class="value">${ftsCount.toLocaleString()}</div><div class="label">Full-text search index records</div></div>
-<div class="card"><div class="value">${indexConsistent ? "Consistent" : "Mismatch"}</div><div class="label">Article / FTS index integrity</div></div>
+<div class="card"><div class="value">${indexConsistent ? "Counts match" : "Mismatch"}</div><div class="label">Article / FTS index row-count parity</div></div>
 <div class="card"><div class="value">${sources.filter((source) => source.enabled).length} / ${sources.length}</div><div class="label">Enabled ingestion sources</div></div>
 </div>
 <section><h2>Ingestion sources</h2><div class="table-wrap"><table><thead><tr><th>Source</th><th>Adapter</th><th>Status</th><th>Refresh interval</th><th>Last successful harvest</th><th>Latest run</th></tr></thead><tbody>${sourceRows || "<tr><td colspan='6'>No source data available.</td></tr>"}</tbody></table></div></section>
