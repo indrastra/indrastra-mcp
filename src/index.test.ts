@@ -179,6 +179,32 @@ describe("MCP API token access control", () => {
     expect(response.status).toBe(401);
   });
 
+  it("enforces the configured daily quota before MCP tool execution", async () => {
+    const rawToken = "is_test_" + "a".repeat(43);
+    const DB = {
+      prepare: () => ({
+        bind: () => ({ first: async () => null }),
+      }),
+    } as unknown as D1Database;
+    const env = {
+      ...makeEnv(),
+      DB,
+      MCP_COMMUNITY_RATE_LIMITER: { limit: async () => ({ success: true }) },
+      COMMUNITY_DAILY_QUOTA: "10000",
+    };
+    const response = await worker.fetch(new Request("https://mcp.test/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${rawToken}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 23, method: "tools/list", params: {} }),
+    }), env, ctx);
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ error: "API token daily request quota exceeded. Quota resets at 00:00 UTC." });
+  });
+
   it("enforces the per-token rate limit before MCP tool execution", async () => {
     const rawToken = "is_test_" + "a".repeat(43);
     const DB = {
