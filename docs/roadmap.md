@@ -86,7 +86,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] MCP retrieval tool surface implemented.
 - [x] Staging Worker deployed and responding.
 - [x] Staging manual trigger authenticated and accepted.
-- [x] First staging Atom harvest: 450 seen and added, 0 updated.
+- [x] Initial staging Atom harvest (historical baseline): 450 seen and added, 0 updated; subsequent source backfill increased the preserved staging corpus to 3,250 records.
 - [x] First staging OAI-PMH harvest: 59 seen, 0 added, 0 updated.
 - [x] Staging D1 article count: 3,250.
 - [x] Staging FTS5 count: 3,250; MATCH query verified.
@@ -100,7 +100,8 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 
 ## CI validation
 
-- [x] GitHub Actions dependency installation.
+- [x] GitHub Actions reproducible dependency installation with `npm ci` and committed `package-lock.json`.
+- [x] npm audit gate (zero high/critical vulnerabilities).
 - [x] Wrangler type generation.
 - [x] TypeScript type-checking.
 - [x] Vitest parser/schema tests.
