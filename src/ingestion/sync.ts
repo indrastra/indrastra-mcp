@@ -31,7 +31,7 @@ async function articleHash(article: NormalizedArticle): Promise<string> {
   return hashContent(value);
 }
 
-async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Promise<Counts> {
+export async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Promise<Counts> {
   const counts: Counts = { seen: articles.length, added: 0, updated: 0, unchanged: 0 };
   if (!articles.length) return counts;
 
