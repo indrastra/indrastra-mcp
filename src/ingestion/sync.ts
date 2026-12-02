@@ -35,35 +35,42 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
   const counts: Counts = { seen: articles.length, added: 0, updated: 0, unchanged: 0 };
   if (!articles.length) return counts;
 
-  const urls = articles.map((article) => article.url);
+  const sourcePriorities = await env.DB.prepare("SELECT source_id, priority FROM sources").all<{ source_id: string; priority: number }>();
+  const priorityBySourceId = new Map(sourcePriorities.results.map((row) => [row.source_id, Number(row.priority)]));
+  const sourceIdFor = (article: NormalizedArticle) =>
+    article.source_id ?? (article.source === "oai-pmh" ? "indrastra-oai" : "indrastra-blog");
+
+  // A single harvest page can contain multiple records for one canonical URL.
+  // Select the highest-priority source deterministically before building the D1 batch.
+  const preferredByUrl = new Map<string, NormalizedArticle>();
+  for (const article of articles) {
+    const current = preferredByUrl.get(article.url);
+    if (!current || (priorityBySourceId.get(sourceIdFor(article)) ?? 1000) <
+      (priorityBySourceId.get(sourceIdFor(current)) ?? 1000)) {
+      preferredByUrl.set(article.url, article);
+    }
+  }
+  const candidates = [...preferredByUrl.values()];
+  const urls = candidates.map((article) => article.url);
   const placeholders = urls.map(() => "?").join(",");
   const existingResult = await env.DB.prepare(
     `SELECT url, content_hash, source, source_id FROM articles WHERE url IN (${placeholders})`,
   ).bind(...urls).all<{ url: string; content_hash: string | null; source: "atom" | "rss" | "oai-pmh"; source_id: string }>();
   const existingByUrl = new Map(existingResult.results.map((row) => [row.url, row]));
-  const sourcePriorities = await env.DB.prepare("SELECT source_id, priority FROM sources").all<{ source_id: string; priority: number }>();
-  const priorityBySourceId = new Map(sourcePriorities.results.map((row) => [row.source_id, Number(row.priority)]));
-
   const statements = [];
-  for (const article of articles) {
+
+  for (const article of candidates) {
     const existing = existingByUrl.get(article.url);
+    const sourceId = sourceIdFor(article);
     const hash = await articleHash(article);
-
-    // Atom/RSS are richer than OAI-PMH. Additionally, registry priority
-    // governs source conflicts: lower numeric priority wins; same-source refreshes pass.
-    if ((existing?.source === "atom" || existing?.source === "rss") && article.source === "oai-pmh") {
-      counts.unchanged++;
-      continue;
-    }
-    const incomingSourceId = article.source_id ?? (article.source === "oai-pmh" ? "indrastra-oai" : "indrastra-blog");
+    const incomingPriority = priorityBySourceId.get(sourceId) ?? 1000;
     const existingPriority = existing ? (priorityBySourceId.get(existing.source_id) ?? 1000) : 1000;
-    const incomingPriority = priorityBySourceId.get(incomingSourceId) ?? 1000;
-    if (existing && !shouldReplaceSource(existing.source_id, incomingSourceId, existingPriority, incomingPriority)) {
+
+    if (existing && !shouldReplaceSource(existing.source_id, sourceId, existingPriority, incomingPriority)) {
       counts.unchanged++;
       continue;
     }
-
-    if (existing && existing.content_hash === hash && existing.source === article.source && existing.source_id === (article.source_id ?? (article.source === "oai-pmh" ? "indrastra-oai" : "indrastra-blog"))) {
+    if (existing && existing.content_hash === hash && existing.source === article.source && existing.source_id === sourceId) {
       counts.unchanged++;
       continue;
     }
@@ -71,26 +78,29 @@ async function upsertArticlesBatch(env: Env, articles: NormalizedArticle[]): Pro
     if (existing) counts.updated++;
     else counts.added++;
 
-    const sourceId = incomingSourceId;
     statements.push(env.DB.prepare(
       `INSERT INTO articles
         (id, source, source_id, content_type, source_identifier, title, author, publication_date, updated_date, abstract, content, url, categories_json, ark_identifier, source_datestamp, last_harvested, content_hash)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(url) DO UPDATE SET
-         source = CASE WHEN articles.source IN ('atom', 'rss') AND excluded.source = 'oai-pmh' THEN articles.source ELSE excluded.source END,
-         source_id = CASE WHEN articles.source IN ('atom', 'rss') AND excluded.source = 'oai-pmh' THEN articles.source_id ELSE excluded.source_id END,
-         content_type = CASE WHEN articles.source IN ('atom', 'rss') AND excluded.source = 'oai-pmh' THEN articles.content_type ELSE excluded.content_type END,
-         source_identifier = CASE WHEN articles.source IN ('atom', 'rss') AND excluded.source = 'oai-pmh' THEN articles.source_identifier ELSE COALESCE(excluded.source_identifier, articles.source_identifier) END,
+         source = excluded.source,
+         source_id = excluded.source_id,
+         content_type = excluded.content_type,
+         source_identifier = COALESCE(excluded.source_identifier, articles.source_identifier),
          title = excluded.title,
          author = COALESCE(excluded.author, articles.author),
          publication_date = COALESCE(excluded.publication_date, articles.publication_date),
          updated_date = COALESCE(excluded.updated_date, articles.updated_date),
-         abstract = CASE WHEN excluded.source IN ('atom', 'rss') THEN excluded.abstract ELSE COALESCE(articles.abstract, excluded.abstract) END,
-         content = CASE WHEN excluded.source IN ('atom', 'rss') THEN excluded.content ELSE COALESCE(articles.content, excluded.content) END,
-         categories_json = CASE WHEN excluded.source IN ('atom', 'rss') OR articles.source NOT IN ('atom', 'rss') THEN excluded.categories_json ELSE articles.categories_json END,
+         abstract = COALESCE(excluded.abstract, articles.abstract),
+         content = COALESCE(excluded.content, articles.content),
+         categories_json = CASE WHEN excluded.categories_json = '[]' THEN articles.categories_json ELSE excluded.categories_json END,
+         ark_identifier = COALESCE(excluded.ark_identifier, articles.ark_identifier),
          source_datestamp = COALESCE(excluded.source_datestamp, articles.source_datestamp),
          last_harvested = excluded.last_harvested,
-         content_hash = CASE WHEN excluded.source IN ('atom', 'rss') OR articles.source NOT IN ('atom', 'rss') THEN excluded.content_hash ELSE articles.content_hash END`,
+         content_hash = excluded.content_hash
+       WHERE excluded.source_id = articles.source_id
+          OR COALESCE((SELECT priority FROM sources WHERE source_id = excluded.source_id), 1000)
+             < COALESCE((SELECT priority FROM sources WHERE source_id = articles.source_id), 1000)`,
     ).bind(
       await hashContent(article.url),
       article.source,
