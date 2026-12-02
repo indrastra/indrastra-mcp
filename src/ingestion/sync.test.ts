@@ -164,27 +164,24 @@ describe("content-hash upsert idempotency", () => {
     const batches: unknown[][] = [];
     const DB = {
       prepare(sql: string) {
-        return {
-          bind(...values: unknown[]) {
-            return {
-              sql,
-              values,
-              async all() {
-                if (sql.startsWith("SELECT source_id, priority FROM sources")) {
-                  return { results: priorities };
-                }
-                if (sql.startsWith("SELECT url, content_hash, source, source_id FROM articles")) {
-                  return {
-                    results: (values as string[])
-                      .map((url) => records.get(url))
-                      .filter((row): row is NonNullable<typeof row> => Boolean(row)),
-                  };
-                }
-                throw new Error("Unexpected query in idempotency test: " + sql);
-              },
-            };
+        const statement = (values: unknown[] = []) => ({
+          sql,
+          values,
+          async all() {
+            if (sql.startsWith("SELECT source_id, priority FROM sources")) {
+              return { results: priorities };
+            }
+            if (sql.startsWith("SELECT url, content_hash, source, source_id FROM articles")) {
+              return {
+                results: (values as string[])
+                  .map((url) => records.get(url))
+                  .filter((row): row is NonNullable<typeof row> => Boolean(row)),
+              };
+            }
+            throw new Error("Unexpected query in idempotency test: " + sql);
           },
-        };
+          bind: (...nextValues: unknown[]) => statement(nextValues),
+        });
         return statement();
       },
       async batch(statements: Array<{ values: unknown[] }>) {
