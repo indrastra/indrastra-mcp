@@ -28,6 +28,9 @@ describe("public landing page", () => {
     expect(html).toContain("#0052D0");
     expect(html).toContain("#EFEFEF");
     expect(html).toContain("indrastra-mcp-transparent.png");
+    expect(html).toContain("href=\"/register\"");
+    expect(html).toContain("href=\"/login\"");
+    expect(html).toContain("href=\"/service-status\"");
     expect(html).toContain("Limitations");
     expect(html).toContain("support@indrastra.com");
     expect(html).toContain("/health");
