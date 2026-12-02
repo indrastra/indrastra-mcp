@@ -30,7 +30,7 @@ The registry is authoritative in staging. Production has not been migrated, and 
 
 The live MediaWiki RecentChanges Atom feed and revision API both returned HTTP 200 during verification on 2 December 2026. The feed returned 50 RecentChanges entries. A sampled batch of five page titles returned four existing pages; one title differed in capitalization from the canonical MediaWiki page title.
 
-The adapter now reads the exact page title from the RecentChanges revision URL rather than trusting the display title. A regression test covers this case. The Wiki source was enabled in staging after this verification. Its first scheduled harvest has not yet been confirmed; keep production Wiki ingestion disabled until staging content and repeat-harvest behavior are validated.
+The adapter now reads the exact page title from the RecentChanges revision URL rather than trusting the display title. A regression test covers this case. The Wiki source was enabled in staging after this verification. Its first successful scheduled harvest imported 10 pages with revision content; a subsequent FTS query for `BMO` returned the expected page. Repeat-harvest stability remains part of the next scheduled acceptance run. Keep production Wiki ingestion disabled until all staging release gates pass.
 
 ## Staging baseline and rollout — 2 December 2026
 
@@ -55,7 +55,7 @@ Migration 0003 was applied to staging through Wrangler on 2 December 2026 at 08:
 - 3 registered sources
 - Migration record present
 
-The corpus, FTS row count, harvest history, and legacy checkpoints were preserved.
+The corpus, FTS row count, harvest history, and legacy checkpoints were preserved. Subsequent Wiki ingestion increased both article and FTS counts to 3,260, with no duplicate canonical URLs and no orphaned FTS rows in the latest integrity audit.
 
 The staging Worker was deployed as version `69a6051b-adc2-474b-90aa-236681eaf5bf` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is every six hours (`0 */6 * * *`). Staging Worker Observability is enabled with invocation logs for diagnosing scheduled runs. Health, registry landing page, MCP initialize handshake, `tools/list`, and `server_status` JSON-RPC smoke tests passed. The independent MCP Inspector CLI also connected over Streamable HTTP, discovered all five tools, and successfully invoked `server_status`.
 
@@ -65,7 +65,7 @@ The initial scheduled Wiki attempts exposed three runtime issues: Cloudflare Wor
 
 
 
-Eight failed Wiki attempts remain in the staging run history, followed by a successful run that imported 10 Wiki pages with revision content. The current run history has 27 entries: 16 preserved legacy runs, 9 Wiki attempts (8 failed and 1 successful), and 2 later Atom/OAI-PMH failures. Staging now contains 3,260 articles and 3,260 FTS rows: 3,250 Blogger articles and 10 Wiki pages. The 12:00 UTC run on 2 December failed for Blogger Atom and OAI-PMH because responses exceeded the then-active 1 MB limits. Worker version 23 was deployed at 13:12 UTC with adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response cap. The next six-hour scheduled run is pending verification.
+Eight failed Wiki attempts remain in the staging run history, followed by a successful run that imported 10 Wiki pages with revision content. The current run history has 27 entries: 16 preserved legacy runs, 9 Wiki attempts (8 failed and 1 successful), and 2 later Atom/OAI-PMH failures. Staging now contains 3,260 articles and 3,260 FTS rows: 3,250 Blogger articles and 10 Wiki pages. The 12:00 UTC run on 2 December failed for Blogger Atom and OAI-PMH because responses exceeded the then-active 1 MB limits. Worker version 24 was deployed at 13:43 UTC with adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response cap. The next six-hour scheduled run is pending verification.
 
 ## Migration safety
 
