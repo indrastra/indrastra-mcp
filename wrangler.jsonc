@@ -49,7 +49,8 @@
         "APP_BASE_URL": "https://indrastra-mcp-staging.indrastra1.workers.dev",
         "COMMUNITY_DAILY_QUOTA": "10000",
         "INSTITUTIONAL_DAILY_QUOTA": "100000",
-        "PARTNER_DAILY_QUOTA": "500000"
+        "PARTNER_DAILY_QUOTA": "500000",
+        "ZEPTOMAIL_API_URL": "https://cpaas.zoho.com/v1.1/email"
       },
       "d1_databases": [
         {
@@ -134,7 +135,8 @@
         "APP_BASE_URL": "https://mcp.indrastra.com",
         "COMMUNITY_DAILY_QUOTA": "10000",
         "INSTITUTIONAL_DAILY_QUOTA": "100000",
-        "PARTNER_DAILY_QUOTA": "500000"
+        "PARTNER_DAILY_QUOTA": "500000",
+        "ZEPTOMAIL_API_URL": "https://cpaas.zoho.com/v1.1/email"
       },
       "d1_databases": [
         {
