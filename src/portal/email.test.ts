@@ -38,6 +38,23 @@ describe("ZeptoMail integration", () => {
     expect(payload.subject).toBe("Verify");
   });
 
+  it("supports the configured regional Zoho CPaaS endpoint", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    await sendPortalEmail({
+      ZEPTOMAIL_API_KEY: "test-api-key",
+      ZEPTOMAIL_API_URL: "https://cpaas.zoho.in/v1.1/email",
+    } as Env, "person@example.org", "Verify", "", "");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://cpaas.zoho.in/v1.1/email");
+  });
+
+  it("rejects unapproved or non-HTTPS email endpoints", async () => {
+    await expect(sendPortalEmail({
+      ZEPTOMAIL_API_KEY: "test-api-key",
+      ZEPTOMAIL_API_URL: "https://attacker.example/v1.1/email",
+    } as Env, "person@example.org", "Verify", "", ""))
+      .rejects.toThrow("Invalid ZeptoMail API endpoint configuration.");
+  });
+
   it("fails closed when the ZeptoMail secret is missing", async () => {
     await expect(sendPortalEmail({} as Env, "person@example.org", "Verify", "", ""))
       .rejects.toBeInstanceOf(PortalEmailNotConfiguredError);
