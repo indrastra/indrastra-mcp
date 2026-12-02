@@ -182,9 +182,14 @@ describe("MCP API token access control", () => {
   it("enforces the configured daily quota before MCP tool execution", async () => {
     const rawToken = "is_test_" + "a".repeat(43);
     const DB = {
-      prepare: () => ({
-        bind: () => ({ first: async () => null }),
+      prepare: (sql: string) => ({
+        bind: () => ({
+          first: async () => sql.includes("FROM api_tokens")
+            ? { id: "token-1", account_id: "account-1", tier: "community" }
+            : null,
+        }),
       }),
+      batch: async () => [],
     } as unknown as D1Database;
     const env = {
       ...makeEnv(),
