@@ -57,7 +57,7 @@ Migration 0003 was applied to staging through Wrangler on 2 December 2026 at 08:
 
 The corpus, FTS row count, harvest history, and legacy checkpoints were preserved.
 
-The staging Worker was deployed as version `caae5678-bb5d-49f5-914c-369f2c620a1b` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is hourly (`0 * * * *`). Staging Worker Observability is enabled with invocation logs for diagnosing scheduled runs. Health, registry landing page, MCP initialize handshake, `tools/list`, and `server_status` JSON-RPC smoke tests passed.
+The staging Worker was deployed as version `a80fc5f2-d11c-4827-99f0-5b9b1d631e3c` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is hourly (`0 * * * *`). Staging Worker Observability is enabled with invocation logs for diagnosing scheduled runs. Health, registry landing page, MCP initialize handshake, `tools/list`, and `server_status` JSON-RPC smoke tests passed.
 
 
 
