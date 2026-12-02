@@ -295,12 +295,19 @@ export function validateRegistryEndpoint(urlValue: string): URL {
   return url;
 }
 
-async function fetchRegistryFeed(urlValue: string): Promise<string> {
+export async function fetchRegistryResponse(urlValue: string, init: RequestInit): Promise<Response> {
   const url = validateRegistryEndpoint(urlValue);
-  const response = await fetch(url.toString(), {
+  const response = await fetch(url.toString(), { ...init, redirect: "manual" });
+  if ((response.status >= 300 && response.status < 400) || response.redirected) {
+    throw new Error("Registry endpoint redirects are not allowed.");
+  }
+  return response;
+}
+
+async function fetchRegistryFeed(urlValue: string): Promise<string> {
+  const response = await fetchRegistryResponse(urlValue, {
     headers: { Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9" },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    redirect: "error",
   });
   if (!response.ok) throw new Error(`Registry feed HTTP ${response.status}`);
   const contentType = response.headers.get("content-type") ?? "";
@@ -397,11 +404,9 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
 const MAX_REGISTRY_OAI_PAGES = 100;
 
 async function fetchRegistryOai(endpointUrl: string): Promise<string> {
-  const url = validateRegistryEndpoint(endpointUrl);
-  const response = await fetch(url.toString(), {
+  const response = await fetchRegistryResponse(endpointUrl, {
     headers: { Accept: "application/xml, text/xml;q=0.9" },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    redirect: "error",
   });
   if (!response.ok) throw new Error(`Registry OAI-PMH HTTP ${response.status}`);
   const contentType = response.headers.get("content-type") ?? "";
