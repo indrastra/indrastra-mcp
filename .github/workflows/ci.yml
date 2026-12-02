@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main, feature/multi-source-registry]
@@ -22,6 +25,21 @@ jobs:
           path: package-lock.json
           if-no-files-found: error
           retention-days: 1
+      - name: Commit generated lockfile once
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOCK_BRANCH: ${{ github.ref_name }}
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/contents/package-lock.json?ref=${LOCK_BRANCH}" >/dev/null 2>&1; then
+            echo "package-lock.json already exists"
+          else
+            CONTENT="$(base64 -w0 package-lock.json)"
+            gh api --method PUT "repos/${GITHUB_REPOSITORY}/contents/package-lock.json" \
+              -f message="build: add npm dependency lockfile" \
+              -f content="${CONTENT}" \
+              -f branch="${LOCK_BRANCH}"
+          fi
       - name: Audit production and development dependencies
         run: npm audit --audit-level=high
       - run: npx wrangler types
