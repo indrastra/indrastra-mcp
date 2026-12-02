@@ -14,11 +14,12 @@ IndraStra MCP is a Model Context Protocol (MCP) server that provides AI assistan
 - MCP endpoint: https://indrastra-mcp-staging.indrastra1.workers.dev/mcp
 - Dedicated D1 database: `indrastra-mcp-staging-db`
 - Multi-source registry migration `0003_multi_source_registry.sql` applied successfully through Wrangler.
-- Migration preserved the baseline: 3,250 article rows, 3,250 FTS rows, 16 legacy harvest runs, and 2 legacy harvest-state records. The current run history has 24 runs after eight failed Wiki attempts; no Wiki articles have been imported.
+- Migration preserved the baseline: 3,250 article rows, 3,250 FTS rows, 16 legacy harvest runs, and 2 legacy harvest-state records. Staging now contains 3,260 articles and 3,260 FTS rows: 3,250 Blogger articles and 10 Wiki pages with revision content. The run history has 27 entries, including 8 failed Wiki attempts, 1 successful Wiki harvest, and 2 later feed failures.
 - Registry contains three enabled sources: IndraStra Global Atom, IndraStra OAI-PMH, and Wiki@IndraStra.
-- Staging Cron checks source schedules hourly; each source has its own six-hour harvest interval.
+- Staging Cron runs every six hours (`0 */6 * * *`); each source has its own six-hour harvest interval.
 - Atom and OAI-PMH legacy checkpoints and last-success timestamps were preserved.
-- Wiki RecentChanges Atom feed and revision API have been verified. The Wiki source is enabled in staging. Its first scheduled attempt exposed an unsupported fetch redirect mode; this was fixed with explicit non-following redirect rejection and redeployed. The next hourly harvest is awaiting confirmation.
+- Wiki RecentChanges Atom feed and revision API have been verified. The Wiki source is enabled in staging. Its first successful scheduled harvest imported 10 pages with revision content, and an FTS search for `BMO` returned the expected Wiki page.
+- The 12:00 UTC run on 2 December failed for Blogger Atom and OAI-PMH because their responses exceeded the then-active 1 MB limits. Worker version 23 was deployed at 13:12 UTC with adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response cap; the next six-hour scheduled run remains pending verification.
 - Health, registry landing page, MCP initialize, `tools/list`, and `server_status` JSON-RPC smoke tests passed. The independent MCP Inspector CLI also discovered all five tools and successfully called `server_status`. Staging invocation logs are enabled for scheduled-run diagnosis.
 - CI passes with `npm ci`, zero high-severity npm audit findings, Wrangler type generation, TypeScript, Vitest, and disposable SQLite migration validation.
 
