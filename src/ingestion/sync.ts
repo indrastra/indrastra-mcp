@@ -330,13 +330,13 @@ async function fetchRegistryFeed(urlValue: string): Promise<string> {
   return new TextDecoder().decode(merged);
 }
 
-async function getRegistryCheckpoint(env: Env, sourceType: "atom" | "rss", sourceId: string): Promise<string | null> {
+export async function getRegistryCheckpoint(env: Env, sourceType: "atom" | "rss", sourceId: string): Promise<string | null> {
   const row = await env.DB.prepare("SELECT checkpoint FROM harvest_state WHERE source = ? AND source_id = ?")
     .bind(sourceType, sourceId).first<{ checkpoint: string | null }>();
   return row?.checkpoint ?? null;
 }
 
-async function setRegistryCheckpoint(env: Env, sourceType: "atom" | "rss", sourceId: string, checkpoint: string | null): Promise<void> {
+export async function setRegistryCheckpoint(env: Env, sourceType: "atom" | "rss", sourceId: string, checkpoint: string | null): Promise<void> {
   const now = new Date().toISOString();
   await env.DB.prepare("INSERT INTO harvest_state (source, source_id, checkpoint, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET checkpoint = excluded.checkpoint, updated_at = excluded.updated_at")
     .bind(sourceType, sourceId, checkpoint, now).run();
