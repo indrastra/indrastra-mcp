@@ -71,7 +71,7 @@ MediaWiki ────────┘             |
                    AI assistants and MCP clients
 ```
 
-Cloudflare Workers and D1 are the initial infrastructure. Staging and production use separate databases and deployment environments. Staging deployment is controlled through a manual GitHub Actions workflow. The scheduler checks registered sources hourly and harvests only those whose individual interval has elapsed.
+Cloudflare Workers and D1 are the initial infrastructure. Staging and production use separate databases and deployment environments. Staging deployment is controlled through a manual GitHub Actions workflow. The staging scheduler runs every six hours and harvests registered sources whose individual interval has elapsed.
 
 ## MCP tools
 
