@@ -87,7 +87,7 @@ export function dashboardPage(env: Env, account: PortalAccount, tokens: PortalTo
 </section><section class="card"><h2>API tokens</h2><p class="muted">Token values are shown only once when created. Store them securely. Revoked tokens cannot be restored.</p>
 <table><thead><tr><th>Token</th><th>Status</th><th>Today / 30 days</th><th>Last used</th><th>Action</th></tr></thead><tbody>${rows || "<tr><td colspan='5'>No API tokens have been created.</td></tr>"}</tbody></table>
 <form method="post" action="/api/tokens"><label for="name">New token name</label><input id="name" name="name" maxlength="80" value="Default" required><button type="submit">Create API token</button></form>
-</section><form method="post" action="/logout"><button class="secondary" type="submit">Sign out</button></form>`, env);
+</section><a class="button secondary" href="/account/export">Export account data</a><form method="post" action="/logout"><button class="secondary" type="submit">Sign out</button></form>`, env);
 }
 
 export function tokenCreatedPage(env: Env, rawToken: string): string {
