@@ -74,6 +74,16 @@ describe("ZeptoMail integration", () => {
     expect(first.idempotency_key).toBe(second.idempotency_key);
   });
 
+  it("treats the provider duplicate-idempotency response as prior acceptance", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("temporary failure", { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "TM_7001", message: "Duplicate idempotency key" }), { status: 409 }));
+    await expect(sendPortalEmail({
+      ZEPTOMAIL_API_KEY: "test-api-key",
+    } as Env, "person@example.org", "Verify", "<p>Verify</p>", "Verify")).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("does not follow redirects from the configured email provider", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, {
       status: 302,
