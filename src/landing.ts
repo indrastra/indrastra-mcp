@@ -32,7 +32,7 @@ export function buildLandingPage(stage: string, sources: LandingSource[]): strin
       <td>${escapeHtml(source.last_success_at ?? "No successful harvest recorded")}</td>
     </tr>`).join("");
   const safeStage = escapeHtml(stage || "development");
-  const logoUrl = "https://raw.githubusercontent.com/indrastra/indrastra-mcp/feature/multi-source-registry/public/indrastra-mcp-logo.png";
+  const logoUrl = "https://raw.githubusercontent.com/indrastra/indrastra-mcp/feature/multi-source-registry/public/indrastra-mcp-transparent.png";
   return `<!doctype html>
 <html lang="en">
 <head>

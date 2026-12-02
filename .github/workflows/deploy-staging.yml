@@ -72,7 +72,7 @@ jobs:
           PAGE="$(curl --fail-with-body --silent --show-error "https://indrastra-mcp-staging.indrastra1.workers.dev/?smoke=${GITHUB_RUN_ID}")"
           echo "${PAGE}" | grep -q "#0D67D0"
           echo "${PAGE}" | grep -q "#EFEFEF"
-          echo "${PAGE}" | grep -q "indrastra-mcp-logo.png"
+          echo "${PAGE}" | grep -q "indrastra-mcp-transparent.png"
       - name: Restore hourly Cron after migration/deploy failure
         if: always()
         env:
