@@ -62,10 +62,12 @@ describe("portal authentication", () => {
       batch,
     };
     await expect(recordApiTokenUsage({ DB } as unknown as Env, "token-1", "account-1", 10_000)).resolves.toBe(true);
-    expect(prepared).toHaveLength(1);
+    expect(prepared).toHaveLength(3);
     expect(prepared[0].sql).toContain("INSERT INTO account_daily_usage");
     expect(prepared[0].sql).toContain("RETURNING request_count");
     expect(prepared[0].values).toEqual(["account-1", expect.any(String), expect.any(String), 10_000]);
+    expect(prepared[1].sql).toContain("UPDATE api_tokens SET last_used_at");
+    expect(prepared[2].sql).toContain("INSERT INTO api_token_usage");
     expect(batch).toHaveBeenCalledTimes(1);
     expect(batch.mock.calls[0][0]).toHaveLength(2);
   });
