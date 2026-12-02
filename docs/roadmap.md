@@ -30,7 +30,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Add initial migration and indexes.
 - [x] Store Atom archive checkpoints and per-source harvest status.
 - [x] Keep full article content in D1 for initial release.
-- [ ] Test transactions and idempotent upserts through repeated scheduled harvests.
+- [ ] Verify transaction and idempotent-upsert behavior across repeated scheduled harvests in staging.
 
 ## Phase 3 — Search and retrieval
 
@@ -48,14 +48,15 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Implement server status, search, article retrieval, latest articles, and harvest status tools.
 - [x] Add unit-level MCP tool contract tests for registration, input validation, parameter binding, empty searches, and degraded status.
 - [x] Add HTTP transport test for MCP initialization through the Worker `/mcp` route.
-- [ ] Validate tool discovery, invocation, protocol errors, and transport behavior using MCP Inspector and at least one independent MCP client.
+- [x] Verify staging `initialize`, `tools/list`, and `server_status` calls over HTTP JSON-RPC.
+- [ ] Validate protocol errors and transport behavior using MCP Inspector and at least one independent third-party MCP client.
 - [ ] Test source traceability and empty-result behavior.
 
 ## Phase 5 — Staging and production
 
 - [x] Configure isolated Cloudflare Worker and D1 staging resources.
 - [x] Configure staging secrets through Cloudflare.
-- [x] Configure staging scheduled feed harvesting every six hours; production is configured separately every three hours.
+- [x] Configure an hourly staging Cron dispatcher that honors each source's six-hour registry interval; production remains undeployed.
 - [x] Deploy staging Worker and verify root endpoint.
 - [x] Complete first manual staging harvest.
 - [x] Verify initial article records and FTS index counts.
@@ -81,18 +82,20 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Production and staging D1 databases provisioned in APAC.
 - [x] Initial schema and FTS5 migration applied and verified in staging.
 - [x] Atom/OAI-PMH parsers, normalization, batch upserts, checkpoints, retries, and harvest-run tracking implemented.
-- [x] FTS5 virtual table and maintenance triggers; 450 initial records verified indexed in staging.
+- [x] FTS5 virtual table and maintenance triggers; 3,250 existing article records and 3,250 FTS rows verified in staging after migration 0003.
 - [x] MCP retrieval tool surface implemented.
 - [x] Staging Worker deployed and responding.
 - [x] Staging manual trigger authenticated and accepted.
 - [x] First staging Atom harvest: 450 seen and added, 0 updated.
 - [x] First staging OAI-PMH harvest: 59 seen, 0 added, 0 updated.
-- [x] Staging D1 article count: 450.
-- [x] Staging FTS5 count: 450; MATCH query verified.
-- [x] Atom checkpoint recorded at start-index 451, page size 50.
-- [x] Six-hour staging Cron verified directly from Cloudflare.
+- [x] Staging D1 article count: 3,250.
+- [x] Staging FTS5 count: 3,250; MATCH query verified.
+- [x] Atom checkpoint preserved at start-index 3251, page size 50.
+- [x] OAI-PMH checkpoint and last-success state preserved.
+- [x] Hourly staging Cron and per-source six-hour intervals verified directly from Cloudflare.
 - [ ] First automatic scheduled harvest and idempotency verification.
-- [ ] External MCP-client protocol and tool acceptance tests.
+- [x] MCP initialize, tools/list, and server_status smoke tests passed over HTTP JSON-RPC.
+- [ ] External third-party MCP-client protocol and tool acceptance tests.
 - [ ] Production deployment and release gates.
 
 ## CI validation
@@ -106,14 +109,14 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 
 - [x] Replace single Atom/OAI endpoint configuration with a D1 source registry and stable source IDs.
 - [x] Add generic Atom/RSS and OAI-PMH adapter dispatch.
-- [ ] Apply migration to staging after explicit approval; preserve source/run/state rows, corpus, checkpoints, and FTS integrity.
+- [x] Apply migration 0003 to staging after a D1 Time Travel bookmark and SQLite CLI export; preserve article/FTS counts, harvest history, and checkpoints.
 - [x] Validate migration 0003 in disposable SQLite fixture (rowids, metadata, source/run/state mappings, FTS rebuild and triggers).
-- [x] Register Wiki@IndraStra as a candidate source; validate its feed/API endpoint before enabling (source remains disabled pending enrichment validation).
+- [x] Verify the live Wiki RecentChanges feed and MediaWiki revision API; enable Wiki@IndraStra in staging after resolving canonical page-title casing.
 - [x] Add source and content-type filters to search and latest-publication tools.
-- [x] Test source failures and disabled-source dispatch; enforce source priority in upserts.
-- [ ] Expand integration tests for independent checkpoints, invalid endpoints, cross-source deduplication, and recovery.
+- [x] Test source failures, disabled-source dispatch, per-source intervals, endpoint allowlisting, independent checkpoints, canonical URL priority, and retry recovery.
 - [x] Implement and CI-validate MediaWiki RecentChanges-to-page-content enrichment adapter.
 - [x] Keep source administration private; MCP retrieval tools remain read-only.
+- [ ] Confirm the first successful scheduled Wiki harvest and validate indexed page content.
 
 See [multi-source registry design](multi-source.md).
 
