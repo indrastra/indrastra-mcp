@@ -57,7 +57,7 @@ Migration 0003 was applied to staging through Wrangler on 2 December 2026 at 08:
 
 The corpus, FTS row count, harvest history, and legacy checkpoints were preserved. Subsequent Wiki ingestion increased both article and FTS counts to 3,260, with no duplicate canonical URLs and no orphaned FTS rows in the latest integrity audit.
 
-The staging Worker was deployed as version `69a6051b-adc2-474b-90aa-236681eaf5bf` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is every six hours (`0 */6 * * *`). Staging Worker Observability is enabled with invocation logs for diagnosing scheduled runs. Health, registry landing page, MCP initialize handshake, `tools/list`, and `server_status` JSON-RPC smoke tests passed. The independent MCP Inspector CLI also connected over Streamable HTTP, discovered all five tools, and successfully invoked `server_status`.
+The staging Worker was deployed as version `69a6051b-adc2-474b-90aa-236681eaf5bf` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is every six hours (`0 */6 * * *`). Staging Worker Observability is enabled with invocation logs for diagnosing scheduled runs. Health, registry landing page, MCP initialize handshake, `tools/list`, and all five MCP tool calls passed in the post-deployment staging acceptance workflow. The independent MCP Inspector CLI also connected over Streamable HTTP, discovered all five tools, and successfully invoked `server_status`.
 
 
 
@@ -65,7 +65,7 @@ The initial scheduled Wiki attempts exposed three runtime issues: Cloudflare Wor
 
 
 
-Eight failed Wiki attempts remain in the staging run history, followed by a successful run that imported 10 Wiki pages with revision content. The current run history has 27 entries: 16 preserved legacy runs, 9 Wiki attempts (8 failed and 1 successful), and 2 later Atom/OAI-PMH failures. Staging now contains 3,260 articles and 3,260 FTS rows: 3,250 Blogger articles and 10 Wiki pages. The 12:00 UTC run on 2 December failed for Blogger Atom and OAI-PMH because responses exceeded the then-active 1 MB limits. Worker version 24 was deployed at 13:43 UTC with adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response cap. The next six-hour scheduled run is pending verification.
+Eight failed Wiki attempts remain in the staging run history, followed by a successful run that imported 10 Wiki pages with revision content. The current run history has 27 entries: 16 preserved legacy runs, 9 Wiki attempts (8 failed and 1 successful), and 2 later Atom/OAI-PMH failures. Staging now contains 3,260 articles and 3,260 FTS rows: 3,250 Blogger articles and 10 Wiki pages. The 12:00 UTC run on 2 December failed for Blogger Atom and OAI-PMH because responses exceeded the then-active 1 MB limits. Worker version 29 was deployed at 15:31 UTC with adaptive Atom/RSS page-size reduction, an 8 MB OAI-PMH response cap, and structured MCP transport logs. The next six-hour scheduled run is pending verification.
 
 ## Migration safety
 
