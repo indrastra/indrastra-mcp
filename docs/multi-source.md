@@ -57,11 +57,15 @@ Migration 0003 was applied to staging through Wrangler on 2 December 2026 at 08:
 
 The corpus, FTS row count, harvest history, and legacy checkpoints were preserved.
 
-The staging Worker was deployed as version `a80fc5f2-d11c-4827-99f0-5b9b1d631e3c` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is hourly (`0 * * * *`). Staging Worker Observability is enabled with invocation logs for diagnosing scheduled runs. Health, registry landing page, MCP initialize handshake, `tools/list`, and `server_status` JSON-RPC smoke tests passed. The independent MCP Inspector CLI also connected over Streamable HTTP, discovered all five tools, and successfully invoked `server_status`.
+The staging Worker was deployed as version `69a6051b-adc2-474b-90aa-236681eaf5bf` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is hourly (`0 * * * *`). Staging Worker Observability is enabled with invocation logs for diagnosing scheduled runs. Health, registry landing page, MCP initialize handshake, `tools/list`, and `server_status` JSON-RPC smoke tests passed. The independent MCP Inspector CLI also connected over Streamable HTTP, discovered all five tools, and successfully invoked `server_status`.
 
 
 
-The first scheduled Wiki attempt at 09:01 UTC failed before importing records because Workers rejected the unsupported `redirect: "error"` fetch mode. The adapter now uses `redirect: "manual"` and explicitly rejects 3xx responses without following them. Regression tests cover redirect rejection; CI passed and the corrected Worker was deployed. The failed attempt is recorded as run 17, with zero records seen or changed. Article and FTS counts remain 3,250. The Wiki source remains enabled in staging; the next hourly attempt is pending confirmation.
+The initial scheduled Wiki attempts exposed three runtime issues: Cloudflare Workers do not support `redirect: "error"` without a compatibility flag; the 20-entry feed exceeded the 1 MB response cap; and the separate MediaWiki revision API fetch used the same unsupported redirect mode. Both feed and revision API requests now use `redirect: "manual"` and explicitly reject 3xx responses without following them. The configured feed limit is 10 entries, keeping the feed within the bounded-response design. Regression tests cover both redirect paths; CI passed and the corrected Worker was deployed.
+
+
+
+Eight failed Wiki attempts are recorded in the staging run history (24 total runs, including the 16 preserved legacy runs). They imported zero records. The corpus and FTS index remain at 3,250 rows each, and the two legacy harvest-state records remain intact. The Wiki source has been re-enabled in staging after the fix; its next hourly attempt is pending confirmation.
 
 ## Migration safety
 
