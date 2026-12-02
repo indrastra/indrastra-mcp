@@ -122,7 +122,7 @@ export default {
       } catch (error) {
         console.error(JSON.stringify({ event: "landing_source_registry_unavailable", error: String(error) }));
       }
-      return new Response(buildLandingPage(env.DEPLOYMENT_STAGE ?? "development", sources), {
+      return new Response(buildLandingPage(env.DEPLOYMENT_STAGE ?? "development", sources, Boolean(env.ZEPTOMAIL_API_KEY)), {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "public, max-age=300",
