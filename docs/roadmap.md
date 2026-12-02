@@ -82,14 +82,14 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Production and staging D1 databases provisioned in APAC.
 - [x] Initial schema and FTS5 migration applied and verified in staging.
 - [x] Atom/OAI-PMH parsers, normalization, batch upserts, checkpoints, retries, and harvest-run tracking implemented.
-- [x] FTS5 virtual table and maintenance triggers; 3,250 existing article records and 3,250 FTS rows verified in staging after migration 0003.
+- [x] FTS5 virtual table and maintenance triggers; 3,250 existing article records and 3,250 FTS rows verified immediately after migration 0003; current staging count is 3,260 articles and 3,260 FTS rows after Wiki ingestion.
 - [x] MCP retrieval tool surface implemented.
 - [x] Staging Worker deployed and responding.
 - [x] Staging manual trigger authenticated and accepted.
 - [x] Initial staging Atom harvest (historical baseline): 450 seen and added, 0 updated; subsequent source backfill increased the preserved staging corpus to 3,250 records.
 - [x] First staging OAI-PMH harvest: 59 seen, 0 added, 0 updated.
-- [x] Staging D1 article count: 3,250.
-- [x] Staging FTS5 count: 3,250; MATCH query verified.
+- [x] Staging D1 article count after the first successful Wiki harvest: 3,260 (3,250 Blogger articles and 10 Wiki pages).
+- [x] Staging FTS5 count: 3,260; MATCH queries verified for Blogger and Wiki records.
 - [x] Atom checkpoint preserved at start-index 3251, page size 50.
 - [x] OAI-PMH checkpoint and last-success state preserved.
 - [x] Hourly staging Cron and per-source six-hour intervals verified directly from Cloudflare.
@@ -117,7 +117,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Test source failures, disabled-source dispatch, per-source intervals, endpoint allowlisting, independent checkpoints, canonical URL priority, and retry recovery.
 - [x] Implement and CI-validate MediaWiki RecentChanges-to-page-content enrichment adapter.
 - [x] Keep source administration private; MCP retrieval tools remain read-only.
-- [ ] Confirm the first successful scheduled Wiki harvest and validate indexed page content.
+- [x] Confirm the first successful scheduled Wiki harvest; 10 page records with revision content were imported and an FTS search returned the expected Wiki page.
 
 See [multi-source registry design](multi-source.md).
 
