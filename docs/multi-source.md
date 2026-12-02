@@ -56,3 +56,4 @@ Migration 0003 preserves article row IDs and existing harvested records, maps le
 - [ ] Commit the generated npm lockfile and switch CI to `npm ci`; dependency audit currently reports zero vulnerabilities.
 - [ ] Deploy to staging and verify; production remains gated.
 
+
