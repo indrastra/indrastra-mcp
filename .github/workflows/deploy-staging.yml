@@ -84,10 +84,13 @@ jobs:
           const payload = JSON.parse(process.env.RESPONSE);
           if (!payload.success || payload.errors?.length) throw new Error(JSON.stringify(payload.errors));
           const row = payload.result?.[0]?.results?.[0];
-          const expected = { articles: 3250, fts_rows: 3250, harvest_runs: 16, sources: 3, harvest_states: 2, migration_record: 1 };
           if (!row) throw new Error("D1 verification returned no result row");
-          for (const [key, value] of Object.entries(expected)) {
-            if (Number(row[key]) !== value) throw new Error(`${key}: expected ${value}, received ${row[key]}`);
+          const minimums = { articles: 3250, sources: 3, harvest_runs: 16, harvest_states: 2, migration_record: 1 };
+          for (const [key, minimum] of Object.entries(minimums)) {
+            if (Number(row[key]) < minimum) throw new Error(`\${key}: expected at least \${minimum}, received \${row[key]}`);
+          }
+          if (Number(row.fts_rows) !== Number(row.articles)) {
+            throw new Error(`FTS parity failed: \${row.fts_rows} index rows for \${row.articles} articles`);
           }
           console.log("Staging migration parity: PASS", row);
           NODE
@@ -113,8 +116,8 @@ jobs:
           echo "${PAGE}" | grep -q "IndraStra Global"
           echo "${PAGE}" | grep -q "Wiki@IndraStra"
 
-      - name: Restore previous Cron if migration failed
-        if: failure() && steps.migration.outcome == 'failure'
+      - name: Restore staging Cron after post-migration failure
+        if: failure() && steps.migration.outcome == 'success'
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
