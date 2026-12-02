@@ -30,7 +30,7 @@ Production Worker, production D1, production source enablement, and production s
 |---|---|---|
 | IndraStra Global | Atom | [Blogger Atom feed](https://www.indrastra.com/feeds/posts/default?alt=atom) |
 | IndraStra OAI-PMH | OAI-PMH | [OAI-PMH base URL](https://oai.indrastra.com/) |
-| Wiki@IndraStra | MediaWiki RecentChanges Atom | [RecentChanges feed](https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=20&urlversion=1) |
+| Wiki@IndraStra | MediaWiki RecentChanges Atom | [RecentChanges feed](https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=10&urlversion=1) |
 
 The ingestion registry supports Atom, RSS, OAI-PMH, and the MediaWiki page-enrichment adapter. Only the three sources above are currently registered in staging.
 
