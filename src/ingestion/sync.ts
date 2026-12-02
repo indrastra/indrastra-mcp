@@ -286,11 +286,16 @@ const MAX_REGISTRY_FEED_BYTES = 1_000_000;
 const MAX_REGISTRY_FEED_PAGES = 8;
 const REGISTRY_ALLOWED_HOSTS = new Set(["www.indrastra.com", "indrastra.com", "wiki.indrastra.com", "oai.indrastra.com"]);
 
-async function fetchRegistryFeed(urlValue: string): Promise<string> {
+export function validateRegistryEndpoint(urlValue: string): URL {
   const url = new URL(urlValue);
   if (url.protocol !== "https:" || !REGISTRY_ALLOWED_HOSTS.has(url.hostname) || url.username || url.password) {
     throw new Error("Rejected registry endpoint: HTTPS and an approved IndraStra host are required.");
   }
+  return url;
+}
+
+async function fetchRegistryFeed(urlValue: string): Promise<string> {
+  const url = validateRegistryEndpoint(urlValue);
   const response = await fetch(url.toString(), {
     headers: { Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9" },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -357,8 +362,7 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
       const previous = await getRegistryCheckpoint(env, sourceType, sourceId);
       let nextUrl = previous === ARCHIVE_COMPLETE ? null : (previous || firstPage.nextUrl);
       while (nextUrl && pages < MAX_REGISTRY_FEED_PAGES && !visited.has(nextUrl)) {
-        const parsedNext = new URL(nextUrl);
-        if (parsedNext.protocol !== "https:" || !REGISTRY_ALLOWED_HOSTS.has(parsedNext.hostname)) throw new Error("Feed pagination URL rejected by endpoint security policy.");
+        validateRegistryEndpoint(nextUrl);
         visited.add(nextUrl);
         const xml = await fetchRegistryFeed(nextUrl);
         const parsedPage = sourceId === "wiki-indrastra"
@@ -392,10 +396,7 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
 const MAX_REGISTRY_OAI_PAGES = 100;
 
 async function fetchRegistryOai(endpointUrl: string): Promise<string> {
-  const url = new URL(endpointUrl);
-  if (url.protocol !== "https:" || !REGISTRY_ALLOWED_HOSTS.has(url.hostname) || url.username || url.password) {
-    throw new Error("Rejected registry OAI-PMH endpoint: HTTPS and an approved IndraStra host are required.");
-  }
+  const url = validateRegistryEndpoint(endpointUrl);
   const response = await fetch(url.toString(), {
     headers: { Accept: "application/xml, text/xml;q=0.9" },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
