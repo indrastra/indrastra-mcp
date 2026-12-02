@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { enrichWikiPages } from "./mediawiki";
+import { enrichWikiPages, parseAndEnrichWikiFeed } from "./mediawiki";
 import type { NormalizedArticle } from "./atom";
 
 const wikiArticle = (title: string): NormalizedArticle => ({
