@@ -22,8 +22,11 @@ async function fetchJson(urlValue: string): Promise<MediaWikiResponse> {
   const response = await fetch(url.toString(), {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    redirect: "error",
+    redirect: "manual",
   });
+  if ((response.status >= 300 && response.status < 400) || response.redirected) {
+    throw new Error("MediaWiki API redirects are not allowed.");
+  }
   if (!response.ok) throw new Error(`MediaWiki API HTTP ${response.status}`);
   if (!/application\/json/i.test(response.headers.get("content-type") ?? "")) {
     throw new Error("MediaWiki API returned an unexpected content type.");
