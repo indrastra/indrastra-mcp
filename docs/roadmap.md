@@ -51,7 +51,8 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Add HTTP transport test for MCP initialization through the Worker `/mcp` route.
 - [x] Verify staging `initialize`, `tools/list`, and `server_status` calls over HTTP JSON-RPC.
 - [x] Add automated MCP transport and tool-call tests for `tools/list` and all five tools.
-- [ ] Complete live staging protocol acceptance and validate with at least one independent third-party MCP client.
+- [x] Complete live staging protocol acceptance for initialize, tool discovery, status, search, latest records, article retrieval, and harvest status.
+- [ ] Validate with at least one independent third-party MCP client.
 - [ ] Test source traceability and empty-result behavior.
 
 ## Phase 5 — Staging and production
@@ -64,10 +65,10 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Verify initial article records and FTS index counts.
 - [ ] Verify the next automatic scheduled harvest after response-budget fixes and confirm repeat-harvest idempotency.
 - [x] Add a post-deployment staging acceptance workflow for initialize, `tools/list`, `server_status`, search, latest records, article retrieval, and harvest status.
-- [ ] Run and pass the post-deployment staging acceptance workflow.
+- [x] Run and pass the post-deployment staging acceptance workflow for all five MCP tools.
 - [x] Implement public root landing page with source coverage, refresh intervals, security, limitations, support, docs and GitHub links.
 - [x] Add JSON health endpoint at `/health`.
-- [ ] Verify landing page and health endpoint on staging after approved deployment.
+- [x] Verify landing page and health endpoint on staging after deployment.
 - [x] Enable Worker invocation logs in staging and production configuration; add structured MCP HTTP outcome logs without authorization headers or client IPs.
 - [ ] Implement per-token rate limits after API-token authentication is available. Avoid IP-based keys because shared NAT and privacy proxies can group unrelated clients.
 - [ ] Configure production custom domain `mcp.indrastra.com`.
