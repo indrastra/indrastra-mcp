@@ -93,9 +93,11 @@ Cloudflare Workers and D1 are the initial infrastructure. Staging and production
 
 ## Remaining pre-production work
 
-- Confirm a successful first scheduled Wiki harvest and verify that page records contain revision content.
-- Complete acceptance with independent third-party MCP clients.
-- Design and implement the separate user registration, authentication, and API-token management portal.
+- Verify the next scheduled Blogger, OAI-PMH and Wiki harvest after response-budget changes, including live repeat-harvest idempotency.
+- Configure the dedicated ZeptoMail Agent, authenticate the sender domain, set the staging API secret, and test actual account lifecycle email delivery.
+- Complete acceptance with an independent third-party MCP client beyond MCP Inspector.
+- Complete an independent security review and abuse testing; define the Institutional/Partner tier approval workflow.
+- Configure the `mcp.indrastra.com` custom domain and complete production release gates only after explicit approval.
 - Complete staging soak testing before any production rollout.
 
 ## Relationship to IndraStra services
@@ -110,6 +112,7 @@ Cloudflare Workers and D1 are the initial infrastructure. Staging and production
 - [Roadmap](docs/roadmap.md)
 - [Feed ingestion details](docs/ingestion.md)
 - [Multi-source ingestion](docs/multi-source.md)
+- [Registration and access portal](docs/registration-portal.md)
 - [Staging deployment](docs/staging.md)
 
 ## Development
