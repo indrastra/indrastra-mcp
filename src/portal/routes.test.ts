@@ -70,6 +70,46 @@ describe("portal routes", () => {
     expect(response?.status).toBe(403);
   });
 
+
+  it("exports account data without token hashes or session credentials", async () => {
+    const account = {
+      id: "account-1",
+      email: "researcher@example.org",
+      full_name: "Researcher",
+      organization: "Example University",
+      status: "active",
+      tier: "community",
+    };
+    const DB = {
+      prepare: (sql: string) => ({
+        bind: (..._values: unknown[]) => ({
+          first: async () => sql.includes("FROM account_sessions") || sql.includes("FROM accounts") ? account : null,
+          all: async () => {
+            if (sql.includes("FROM api_tokens")) return { results: [{ id: "token-1", name: "Research", token_prefix: "is_test_abc", status: "active" }] };
+            if (sql.includes("FROM api_token_usage")) return { results: [{ usage_date: "2026-12-02", request_count: 3 }] };
+            if (sql.includes("FROM account_events")) return { results: [{ event_type: "login_completed" }] };
+            return { results: [] };
+          },
+          run: async () => ({ success: true, meta: { changes: 1 } }),
+        }),
+      }),
+    } as unknown as D1Database;
+    const env = testEnv({ DB });
+    const response = await handlePortalRequest(
+      new Request("https://mcp.example.test/account/export", {
+        headers: { Cookie: "__Host-indrastra_mcp_session=one-time-session-token" },
+      }),
+      env,
+    );
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("Content-Disposition")).toContain("indrastra-mcp-account-export.json");
+    const exported = await response?.json() as Record<string, unknown>;
+    expect(exported.account).toMatchObject({ email: account.email, full_name: account.full_name });
+    expect(exported.api_tokens).toMatchObject([{ id: "token-1", token_prefix: "is_test_abc" }]);
+    expect(JSON.stringify(exported)).not.toContain("token_hash");
+    expect(JSON.stringify(exported)).not.toContain("one-time-session-token");
+  });
+
   it("returns null for non-portal routes", async () => {
     await expect(handlePortalRequest(
       new Request("https://mcp.example.test/mcp"),
