@@ -10,9 +10,9 @@ Replace the current two hard-coded ingestion endpoints with a registry-driven so
 |---|---|---|---|---|---|---|
 | `indrastra-blog` | IndraStra Global | Atom | `https://www.indrastra.com/feeds/posts/default?alt=atom` | Enabled | Article | 6 hours |
 | `indrastra-oai` | IndraStra OAI-PMH | OAI-PMH | `https://oai.indrastra.com/` | Enabled | Article | 6 hours |
-| `wiki-indrastra` | Wiki@IndraStra | Atom | `https://wiki.indrastra.com/index.php?title=Special:RecentChanges&feed=atom` | Disabled pending endpoint validation | Wiki page | 6 hours |
+| `wiki-indrastra` | Wiki@IndraStra | Atom | `https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=50&urlversion=1` | Disabled pending endpoint validation | Wiki page | 6 hours |
 
-The Wiki endpoint is a candidate configuration only. Validate it against the live Wiki@IndraStra installation before enabling harvesting. If it does not provide a compatible feed, use a supported MediaWiki API adapter or another verified export/feed endpoint.
+The Wiki endpoint is a candidate configuration only. The current repository inspection could not verify the live endpoint response. Validate it against the live Wiki@IndraStra installation before enabling harvesting; the registry entry remains disabled. If it does not provide a compatible feed, use a supported MediaWiki API adapter or another verified export/feed endpoint.
 
 ## Architecture
 
@@ -49,6 +49,6 @@ Migration 0003 preserves article row IDs and existing harvested records, maps le
 - [x] Add generic Atom/RSS parsing and registry-configured harvesting. Wiki source endpoint remains unvalidated and disabled.
 - [x] Add optional source ID and content-type filters to `search_indrastra` and `get_latest_articles`.
 - [x] Add source metadata/content-type normalization for registry-configured Atom/RSS and OAI-PMH harvesting.
-- [ ] Expand tests for multiple source IDs, disabled sources, invalid endpoints, checkpoint isolation, deduplication, priority, and failures.\n- [ ] Implement authoritative-source/priority-based record overwrite behavior; current upsert prevents OAI-PMH downgrading Atom/RSS but does not enforce arbitrary registry priority.
-- [ ] Deploy to staging and verify; production remains gated.
+- [x] Add tests for source scheduling, dispatcher routing, disabled-source filtering, and isolated failures.\n- [ ] Expand integration tests for invalid endpoints, checkpoint isolation, cross-source deduplication, and failure recovery.\n- [x] Enforce registry priority in article upserts, including deterministic selection when multiple sources provide the same canonical URL in one batch.
+- [x] Apply registry-configured source intervals in the dispatcher; the Cron trigger checks due sources hourly.\n- [ ] Add a committed dependency lockfile and complete a reproducible dependency audit.\n- [ ] Deploy to staging and verify; production remains gated.
 
