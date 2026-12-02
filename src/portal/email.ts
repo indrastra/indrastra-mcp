@@ -111,8 +111,8 @@ export function quotaAlertEmail(
   const dashboard = `${baseUrl.replace(/\/$/, "")}/dashboard`;
   const safeDashboard = escapeHtml(dashboard);
   return {
-    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>IndraStra MCP daily quota notice</h2><p>Hello ${escapeHtml(accountName)}, your account has used ${used.toLocaleString()} of ${quota.toLocaleString()} daily API requests.</p><p>The account quota resets at 00:00 UTC. <a href="${safeDashboard}">View usage</a>.</p></div>`,
-    text: `Your IndraStra MCP account has used ${used} of ${quota} daily API requests. The account quota resets at 00:00 UTC. Dashboard: ${dashboard}`,
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>IndraStra MCP daily quota notice</h2><p>Hello ${escapeHtml(accountName)}, your account has used ${used.toLocaleString("en-US")} of ${quota.toLocaleString("en-US")} daily API requests.</p><p>The account quota resets at 00:00 UTC. <a href="${safeDashboard}">View usage</a>.</p></div>`,
+    text: `Your IndraStra MCP account has used ${used.toLocaleString("en-US")} of ${quota.toLocaleString("en-US")} daily API requests. The account quota resets at 00:00 UTC. Dashboard: ${dashboard}`,
   };
 }
 
