@@ -9,8 +9,10 @@ import {
 import {
   PortalEmailDeliveryError,
   PortalEmailNotConfiguredError,
+  accountActivatedEmail,
   loginEmail,
   sendPortalEmail,
+  securityNotificationEmail,
   tokenCreatedEmail,
   tokenRevokedEmail,
   verificationEmail,
@@ -234,6 +236,17 @@ async function handleVerify(request: Request, env: Env): Promise<Response> {
   }
 
   await audit(env, token.account_id, activated.meta?.changes ? "email_verified" : "email_verification_reused");
+  if (activated.meta?.changes) {
+    const notification = accountActivatedEmail(baseUrl(request, env), account.full_name);
+    try {
+      await sendPortalEmail(env, account.email, "Your IndraStra MCP account is active", notification.html, notification.text);
+    } catch (error) {
+      await audit(env, account.id, "account_activation_notification_failed", {
+        provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
+        error_type: error instanceof Error ? error.name : "unknown",
+      });
+    }
+  }
   const cookie = await createSession(env, token.account_id);
   return redirect("/dashboard", cookie);
 }
@@ -296,6 +309,15 @@ async function handleLoginContinue(request: Request, env: Env): Promise<Response
   if (!account) return htmlResponse(portalMessagePage(env, "Sign-in failed", "This account is not active.", true), 403);
 
   await audit(env, account.id, "login_completed");
+  const notification = securityNotificationEmail(baseUrl(request, env), account.full_name, "A new sign-in was completed.");
+  try {
+    await sendPortalEmail(env, account.email, "IndraStra MCP new sign-in", notification.html, notification.text);
+  } catch (error) {
+    await audit(env, account.id, "login_security_notification_failed", {
+      provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
+      error_type: error instanceof Error ? error.name : "unknown",
+    });
+  }
   return redirect("/dashboard", await createSession(env, account.id));
 }
 
