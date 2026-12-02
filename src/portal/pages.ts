@@ -79,11 +79,11 @@ export function loginContinuePage(env: Env, token: string): string {
 </section>`, env);
 }
 
-export function dashboardPage(env: Env, account: PortalAccount, tokens: PortalToken[]): string {
+export function dashboardPage(env: Env, account: PortalAccount, tokens: PortalToken[], dailyUsage: number, dailyQuota: number): string {
   const rows = tokens.map((token) => `<tr><td><strong>${escapeHtml(token.name)}</strong><br><code>${escapeHtml(token.token_prefix)}…</code></td><td>${escapeHtml(token.status)}</td><td>${escapeHtml(token.requests_today)} / ${escapeHtml(token.requests_30d)}</td><td>${escapeHtml(token.last_used_at ?? "Never")}</td><td>${token.status === "active" ? `<form method="post" action="/api/tokens/revoke"><input type="hidden" name="token_id" value="${escapeHtml(token.id)}"><button class="secondary" type="submit">Revoke</button></form>` : "—"}</td></tr>`).join("");
   const organization = account.organization ? `<p><strong>Organization:</strong> ${escapeHtml(account.organization)}</p>` : "";
   return shell("Dashboard", `<h1>Account dashboard</h1><section class="card">
-<p><strong>${escapeHtml(account.full_name)}</strong></p><p>${escapeHtml(account.email)}</p>${organization}<p><strong>Account tier:</strong> ${escapeHtml(account.tier)}</p><p class="muted">API requests are limited by token tier. Current limits per token: Community 120/min and 10,000/day; Institutional 600/min and 100,000/day; Partner 1,200/min and 500,000/day. Daily quotas reset at 00:00 UTC.</p>
+<p><strong>${escapeHtml(account.full_name)}</strong></p><p>${escapeHtml(account.email)}</p>${organization}<p><strong>Account tier:</strong> ${escapeHtml(account.tier)}</p><p class="muted">API requests are limited by token tier. Account-wide daily usage: ${dailyUsage.toLocaleString()} / ${dailyQuota.toLocaleString()} requests. Per-token rate limits: Community 120/min, Institutional 600/min, Partner 1,200/min. Daily quotas reset at 00:00 UTC.</p>
 </section><section class="card"><h2>API tokens</h2><p class="muted">Token values are shown only once when created. Store them securely. Revoked tokens cannot be restored.</p>
 <table><thead><tr><th>Token</th><th>Status</th><th>Today / 30 days</th><th>Last used</th><th>Action</th></tr></thead><tbody>${rows || "<tr><td colspan='5'>No API tokens have been created.</td></tr>"}</tbody></table>
 <form method="post" action="/api/tokens"><label for="name">New token name</label><input id="name" name="name" maxlength="80" value="Default" required><button type="submit">Create API token</button></form>
