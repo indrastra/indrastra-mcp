@@ -57,7 +57,11 @@ Migration 0003 was applied to staging through Wrangler on 2 December 2026 at 08:
 
 The corpus, FTS row count, harvest history, and legacy checkpoints were preserved.
 
-The staging Worker was deployed as version `e10f0639-a1d2-4867-98e7-8a35eefe5044` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is hourly (`0 * * * *`). Health, registry landing page, MCP initialize handshake, `tools/list`, and `server_status` JSON-RPC smoke tests passed. The Wiki source is enabled; its first scheduled harvest remains pending confirmation.
+The staging Worker was deployed as version `caae5678-bb5d-49f5-914c-369f2c620a1b` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is hourly (`0 * * * *`). Staging Worker Observability is enabled with invocation logs for diagnosing scheduled runs. Health, registry landing page, MCP initialize handshake, `tools/list`, and `server_status` JSON-RPC smoke tests passed.
+
+
+
+The first scheduled Wiki attempt at 09:01 UTC failed before importing records because Workers rejected the unsupported `redirect: "error"` fetch mode. The adapter now uses `redirect: "manual"` and explicitly rejects 3xx responses without following them. Regression tests cover redirect rejection; CI passed and the corrected Worker was deployed. The failed attempt is recorded as run 17, with zero records seen or changed. Article and FTS counts remain 3,250. The Wiki source remains enabled in staging; the next hourly attempt is pending confirmation.
 
 ## Migration safety
 
