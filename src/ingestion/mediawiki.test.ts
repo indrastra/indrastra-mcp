@@ -32,6 +32,8 @@ describe("MediaWiki page enrichment", () => {
       query: { pages: [{
         title: "IndraStra MCP",
         revisions: [{ timestamp: "2026-12-01T09:10:00Z", slots: { main: { content: "== MCP ==\nActual page content." } } }],
+        extract: "Clean introductory summary.",
+        categories: [{ title: "Category:Technology" }, { title: "Category:Publishing" }],
       }] },
     }), { status: 200, headers: { "content-type": "application/json" } }));
     const input = [wikiArticle("IndraStra MCP")];
@@ -42,7 +44,8 @@ describe("MediaWiki page enrichment", () => {
     expect(new URL(String(fetchMock.mock.calls[0][0])).hostname).toBe("wiki.indrastra.com");
     expect(result[0].content).toContain("Actual page content.");
     expect(result[0].updated_date).toBe("2026-12-01T09:10:00Z");
-    expect(result[0].abstract).toBe("RecentChanges summary");
+    expect(result[0].abstract).toBe("Clean introductory summary.");
+    expect(result[0].categories).toEqual(["Technology", "Publishing"]);
   });
 
   it("uses the canonical page title from the RecentChanges revision URL", async () => {
