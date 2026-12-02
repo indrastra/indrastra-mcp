@@ -60,6 +60,20 @@ describe("ZeptoMail integration", () => {
       .rejects.toBeInstanceOf(PortalEmailNotConfiguredError);
   });
 
+  it("retries transient failures with the same idempotency key", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("temporary failure", { status: 503 }))
+      .mockResolvedValueOnce(new Response("accepted", { status: 200 }));
+    await sendPortalEmail({
+      ZEPTOMAIL_API_KEY: "test-api-key",
+    } as Env, "person@example.org", "Verify", "<p>Verify</p>", "Verify");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const first = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    const second = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
+    expect(first.idempotency_key).toBeTruthy();
+    expect(first.idempotency_key).toBe(second.idempotency_key);
+  });
+
   it("does not follow redirects from the configured email provider", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, {
       status: 302,
