@@ -123,6 +123,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Implement and CI-validate MediaWiki RecentChanges-to-page-content enrichment adapter.
 - [x] Keep source administration private; MCP retrieval tools remain read-only.
 - [x] Confirm the first successful scheduled Wiki harvest; 10 page records with revision content were imported and an FTS search returned the expected Wiki page.
+- [ ] Complete Blogger historical backfill. Current preserved checkpoint: `start-index=3251&max-results=50`; the source previously reported approximately 5,216 posts. Continue in bounded batches and verify the adaptive response-size handling.
 
 See [multi-source registry design](multi-source.md).
 
