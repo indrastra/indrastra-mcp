@@ -70,3 +70,61 @@ export function loginEmail(baseUrl: string, token: string): { html: string; text
     text: `Sign in to IndraStra MCP: ${link}\n\nThis link expires in 15 minutes and can be used once. If you did not request it, ignore this email.`,
   };
 }
+
+export function tokenCreatedEmail(
+  baseUrl: string,
+  accountName: string,
+  tokenName: string,
+  tokenPrefix: string,
+): { html: string; text: string } {
+  const dashboard = `${baseUrl.replace(/\/$/, "")}/dashboard`;
+  const safeName = escapeHtml(accountName);
+  const safeTokenName = escapeHtml(tokenName);
+  const safePrefix = escapeHtml(tokenPrefix);
+  const safeDashboard = escapeHtml(dashboard);
+  return {
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>New IndraStra MCP API token</h2><p>Hello ${safeName}, an API token named <strong>${safeTokenName}</strong> was created for your account.</p><p>Token identifier: <code>${safePrefix}…</code></p><p>The token value is not included in this notification. If you did not create it, sign in and revoke it immediately.</p><p><a href="${safeDashboard}">Open account dashboard</a></p></div>`,
+    text: `A new IndraStra MCP API token named "${tokenName}" was created. Identifier: ${tokenPrefix}… If you did not create it, sign in and revoke it immediately. Dashboard: ${dashboard}`,
+  };
+}
+
+export function tokenRevokedEmail(
+  baseUrl: string,
+  accountName: string,
+  tokenName: string,
+  tokenPrefix: string,
+): { html: string; text: string } {
+  const dashboard = `${baseUrl.replace(/\/$/, "")}/dashboard`;
+  const safeDashboard = escapeHtml(dashboard);
+  return {
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>IndraStra MCP API token revoked</h2><p>Hello ${escapeHtml(accountName)}, the token <strong>${escapeHtml(tokenName)}</strong> (${escapeHtml(tokenPrefix)}…) was revoked.</p><p>Requests using this token will no longer be accepted.</p><p><a href="${safeDashboard}">Open account dashboard</a></p></div>`,
+    text: `The IndraStra MCP API token "${tokenName}" (${tokenPrefix}…) was revoked. Requests using it will no longer be accepted. Dashboard: ${dashboard}`,
+  };
+}
+
+export function quotaAlertEmail(
+  baseUrl: string,
+  accountName: string,
+  used: number,
+  quota: number,
+): { html: string; text: string } {
+  const dashboard = `${baseUrl.replace(/\/$/, "")}/dashboard`;
+  const safeDashboard = escapeHtml(dashboard);
+  return {
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>IndraStra MCP daily quota notice</h2><p>Hello ${escapeHtml(accountName)}, your account has used ${used.toLocaleString()} of ${quota.toLocaleString()} daily API requests.</p><p>The account quota resets at 00:00 UTC. <a href="${safeDashboard}">View usage</a>.</p></div>`,
+    text: `Your IndraStra MCP account has used ${used} of ${quota} daily API requests. The account quota resets at 00:00 UTC. Dashboard: ${dashboard}`,
+  };
+}
+
+export function securityNotificationEmail(
+  baseUrl: string,
+  accountName: string,
+  event: string,
+): { html: string; text: string } {
+  const dashboard = `${baseUrl.replace(/\/$/, "")}/dashboard`;
+  const safeDashboard = escapeHtml(dashboard);
+  return {
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>IndraStra MCP account security notice</h2><p>Hello ${escapeHtml(accountName)}, ${escapeHtml(event)}</p><p>If you do not recognize this activity, sign in and review your API tokens.</p><p><a href="${safeDashboard}">Open account dashboard</a></p></div>`,
+    text: `IndraStra MCP security notice: ${event} If you do not recognize this activity, sign in and review your API tokens. Dashboard: ${dashboard}`,
+  };
+}
