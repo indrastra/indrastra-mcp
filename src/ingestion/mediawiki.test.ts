@@ -70,4 +70,26 @@ describe("MediaWiki page enrichment", () => {
     expect(result[0]).toEqual(article);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it("integrates RecentChanges parsing with page enrichment and collapses repeated edits", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      query: { pages: [{
+        title: "IndraStra MCP",
+        revisions: [{ timestamp: "2026-12-02T01:00:00Z", slots: { main: { content: "Full current page text." } } }],
+      }] },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const feed = `<feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><id>rev-2</id><title>IndraStra MCP</title><link rel="alternate" href="https://wiki.indrastra.com/index.php?diff=2"/><updated>2026-12-02T01:00:00Z</updated><summary>Latest edit summary</summary></entry>
+      <entry><id>rev-1</id><title>IndraStra MCP</title><link rel="alternate" href="https://wiki.indrastra.com/index.php?diff=1"/><updated>2026-12-01T23:00:00Z</updated><summary>Older edit summary</summary></entry>
+    </feed>`;
+
+    const result = await parseAndEnrichWikiFeed(feed);
+
+    expect(result).toHaveLength(1);
+    expect(result[0].content).toBe("Full current page text.");
+    expect(result[0].abstract).toBe("Latest edit summary");
+    expect(result[0].source_identifier).toBe("IndraStra MCP");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(new URL(String(fetchMock.mock.calls[0][0])).searchParams.get("titles")).toBe("IndraStra MCP");
+  });
+
 });
