@@ -22,9 +22,8 @@ import {
   tokenCreatedPage,
   verifyPage,
 } from "./pages";
-import { escapeHtml, isSameOriginPost, randomToken, sha256 } from "./security";
+import { isSameOriginPost, randomToken, sha256 } from "./security";
 
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const VERIFICATION_TTL_MS = 30 * 60 * 1000;
 const LOGIN_TTL_MS = 15 * 60 * 1000;
 const MAX_ACTIVE_TOKENS = 5;
