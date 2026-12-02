@@ -103,6 +103,15 @@ jobs:
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env staging
 
+      - name: Verify staging observability is enabled
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/settings" \
+            -H "Authorization: Bearer ${CF_API_TOKEN}" | jq -e '.result.observability.enabled == true and .result.observability.logs.enabled == true'
+
       - name: Verify staging Worker health
         run: |
           curl --fail-with-body --silent --show-error --retry 5 --retry-delay 3 \
