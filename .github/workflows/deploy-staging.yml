@@ -126,4 +126,4 @@ jobs:
             -X PUT "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules" \
             -H "Authorization: Bearer ${CF_API_TOKEN}" \
             -H "Content-Type: application/json" \
-            --data '[{"cron":"0 */6 * * *"}]' | jq -e '.success == true'
+            --data '[{"cron":"0 * * * *"}]' | jq -e '.success == true'
