@@ -16,20 +16,17 @@ The default Wrangler configuration is `indrastra-mcp-dev` for local development.
 
 ## GitHub Actions deployment
 
-The staging deployment is manual (`workflow_dispatch`) through **Actions → Deploy Staging → Run workflow**.
+The staging deployment runs on pushes to `feature/multi-source-registry` when runtime source, Wrangler configuration, dependencies, migrations, or the deployment workflow change. It can also be started manually through **Actions → Deploy Staging → Run workflow**.
 
-Configure these repository or staging-environment secrets before running:
+Configure these repository or staging-environment secrets:
 
 - `CF_API_TOKEN`: Cloudflare API token with Worker deployment and D1 migration permissions scoped appropriately.
 - `CF_ACCOUNT_ID`: Cloudflare account ID.
 
-The workflow runs:
+The workflow runs dependency installation, dependency audit, Wrangler type generation, TypeScript, Vitest and SQLite migration validation; pauses the six-hour Cron during deployment; applies pending migrations to staging; deploys the Worker; runs live MCP, portal, bearer-token and daily-quota acceptance; and restores the Cron schedule even when a later acceptance step fails.
 
-1. `npm ci`
-2. `npm run typecheck`
-3. `npm test`
-4. Applies D1 migrations to the staging database.
-5. Deploys the Worker using `wrangler deploy --env staging`.
+Staging observability is enabled with query-string redaction. Application logs do not include bearer tokens, session credentials, email action tokens or client IP addresses.
+
 
 ## Manual staging harvest trigger
 
@@ -37,39 +34,47 @@ The Worker supports an authenticated manual trigger at `POST /admin/harvest`. Th
 
 Never commit the token. It is configured as a Cloudflare secret on the staging Worker.
 
-## Initial staging harvest — verified November 30, 2026
+## Staging data and ingestion status — 2 December 2026
 
-The first manual harvest was accepted and both source jobs completed successfully:
+The initial 450-record Blogger harvest and 59-record OAI-PMH inspection are historical baselines. Subsequent Atom backfill increased the Blogger corpus to 3,250 records. The first successful Wiki@IndraStra harvest added 10 page records with revision content.
 
-| Source | Status | Seen | Added | Updated |
-|---|---|---:|---:|---:|
-| Blogger Atom | Success | 450 | 450 | 0 |
-| OAI-PMH | Success | 59 | 0 | 0 |
+Current D1 state:
 
-Database and index checks:
+- `articles`: 3,260 records.
+- `articles_fts`: 3,260 rows.
+- Blogger Atom: 3,250 records.
+- Wiki@IndraStra: 10 records.
+- OAI-PMH: no additional records in the inspected 59-record ListRecords response.
+- Registry sources: three enabled entries (Blogger Atom, OAI-PMH and Wiki RecentChanges Atom).
+- D1 migrations `0001` through `0005` applied to staging only.
+- Portal test accounts, API tokens and usage records: zero after automated cleanup.
 
-- `articles`: 450 records.
-- `articles_fts`: 450 indexed records.
-- FTS5 MATCH query returned article records.
-- Atom checkpoint recorded next archive page at `start-index=451&max-results=50`.
-- OAI-PMH source state and last-success timestamp recorded.
-- No errors recorded for the two initial harvest runs.
+The 2 December 12:00 UTC Blogger and OAI-PMH runs exceeded the previous 1 MB response cap. The Worker now uses adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response budget. The next scheduled run is still required to verify that both sources recover.
 
-Recent records were verified in D1, including articles published in late November 2026.
+## Live staging acceptance
 
-## First staging validation checklist
+- [x] Health and landing endpoints identify the staging service.
+- [x] MCP initialize handshake and `tools/list` pass.
+- [x] All five MCP tools pass the deployment acceptance checks.
+- [x] MCP Inspector CLI independently discovers tools and calls `server_status`.
+- [x] Search and article retrieval acceptance checks pass.
+- [x] Harvest-status tool reports staging D1 state.
+- [x] Registration and sign-in pages render.
+- [x] Public operational status page at `/service-status` renders.
+- [x] Unauthenticated dashboard and account-export routes redirect to sign-in.
+- [x] Temporary D1 account/API token verifies bearer authentication against the live MCP endpoint.
+- [x] Live D1 usage accounting and account-wide daily quota rejection (HTTP 429) pass; temporary account and token are deleted.
+- [x] Migrations 0004 and 0005 apply successfully to staging and preserve existing ingestion data.
+- [ ] Actual registration, verification and sign-in email delivery (blocked on ZeptoMail Agent and API secret).
+- [ ] Automatic six-hour scheduled harvest execution after the response-budget changes.
+- [ ] Live repeat-harvest idempotency across subsequent scheduled runs.
+- [ ] Independent third-party AI-client integration beyond MCP Inspector.
 
-- [x] Root endpoint returns status JSON and identifies staging.
-- [ ] MCP initialization completes through an external client.
-- [ ] Tool discovery returns expected tools.
-- [ ] Search handles no matches and matching results.
-- [ ] Article retrieval returns metadata, content, and canonical URL.
-- [ ] Harvest-status tool reports staging database state.
-- [x] First Atom harvest completes and article counts are verified.
-- [x] OAI-PMH harvest completes.
-- [x] FTS index count matches article count.
-- [ ] Automatic six-hour scheduled harvest execution is verified.
-- [ ] Incremental/repeat harvest idempotency is verified.
+## Portal staging configuration
+
+The portal is deployed, but email-dependent account creation and passwordless sign-in remain unavailable until the dedicated ZeptoMail Agent is configured and the `ZEPTOMAIL_API_KEY` Cloudflare secret is set. See [registration portal setup](registration-portal.md).
+
+
 
 ## Safety
 
