@@ -50,9 +50,9 @@ Migration 0003 preserves article row IDs and existing harvested records, maps le
 - [x] Add optional source ID and content-type filters to `search_indrastra` and `get_latest_articles`.
 - [x] Add source metadata/content-type normalization for registry-configured Atom/RSS and OAI-PMH harvesting.
 - [x] Add tests for source scheduling, dispatcher routing, disabled-source filtering, and isolated failures.
-- [ ] Expand integration tests for invalid endpoints, checkpoint isolation, cross-source deduplication, and failure recovery.
+- [x] Add tests for endpoint allowlisting/SSRF rejection, per-source checkpoint isolation, canonical URL priority selection, and recovery after a failed dispatch.
 - [x] Enforce registry priority in article upserts, including deterministic selection when multiple sources provide the same canonical URL in one batch.
 - [x] Apply registry-configured source intervals in the dispatcher; the Cron trigger checks due sources hourly.
-- [ ] Add a committed dependency lockfile and complete a reproducible dependency audit.
+- [ ] Commit a generated npm lockfile and switch CI to `npm ci`; dependency audit currently reports zero vulnerabilities.
 - [ ] Deploy to staging and verify; production remains gated.
 
