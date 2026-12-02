@@ -14,7 +14,7 @@ IndraStra MCP is a Model Context Protocol (MCP) server that provides AI assistan
 - MCP endpoint: https://indrastra-mcp-staging.indrastra1.workers.dev/mcp
 - Dedicated D1 database: `indrastra-mcp-staging-db`
 - Multi-source registry migration `0003_multi_source_registry.sql` applied successfully through Wrangler.
-- Existing data preserved: 3,250 article rows, 3,250 FTS rows, 16 harvest runs, and 2 harvest-state records.
+- Migration preserved the baseline: 3,250 article rows, 3,250 FTS rows, 16 legacy harvest runs, and 2 legacy harvest-state records. The current run history has 24 runs after eight failed Wiki attempts; no Wiki articles have been imported.
 - Registry contains three enabled sources: IndraStra Global Atom, IndraStra OAI-PMH, and Wiki@IndraStra.
 - Staging Cron checks source schedules hourly; each source has its own six-hour harvest interval.
 - Atom and OAI-PMH legacy checkpoints and last-success timestamps were preserved.
