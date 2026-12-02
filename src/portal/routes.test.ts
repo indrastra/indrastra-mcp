@@ -107,6 +107,24 @@ describe("portal routes", () => {
     expect(await response?.text()).toContain("If an active account exists");
   });
 
+  it("rejects portal form bodies larger than 8 KB", async () => {
+    const prepare = vi.fn();
+    const body = new URLSearchParams({ email: `${"a".repeat(9000)}@example.org` }).toString();
+    const response = await handlePortalRequest(
+      new Request("https://mcp.example.test/api/login", {
+        method: "POST",
+        headers: {
+          Origin: "https://mcp.example.test",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body,
+      }),
+      testEnv({ DB: { prepare } as unknown as D1Database, ZEPTOMAIL_API_KEY: "test-secret" }),
+    );
+    expect(response?.status).toBe(400);
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
   it("rejects cross-origin form submissions", async () => {
     const response = await handlePortalRequest(
       new Request("https://mcp.example.test/api/register", {
