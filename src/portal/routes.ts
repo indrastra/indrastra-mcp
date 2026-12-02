@@ -433,20 +433,28 @@ async function handleCreateToken(request: Request, env: Env): Promise<Response> 
   if (!account) return redirect("/login");
   const form = await readForm(request);
   const name = (form ? formString(form, "name") : "Default").slice(0, 80) || "Default";
-  const active = await env.DB.prepare(
-    "SELECT COUNT(*) AS count FROM api_tokens WHERE account_id = ? AND status = 'active'",
-  ).bind(account.id).first<{ count: number }>();
-  if ((active?.count ?? 0) >= MAX_ACTIVE_TOKENS) {
-    return htmlResponse(portalMessagePage(env, "Token limit reached", `You can have up to ${MAX_ACTIVE_TOKENS} active tokens. Revoke an unused token before creating another.`, true), 409);
-  }
-
   const stage = env.DEPLOYMENT_STAGE === "production" ? "live" : "test";
   const rawToken = `is_${stage}_${randomToken(32)}`;
   const tokenId = crypto.randomUUID();
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO api_tokens (id, account_id, name, token_prefix, token_hash, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)",
-  ).bind(tokenId, account.id, name, rawToken.slice(0, 16), await sha256(rawToken), now).run();
+  const inserted = await env.DB.prepare(
+    `INSERT INTO api_tokens (id, account_id, name, token_prefix, token_hash, status, created_at)
+     SELECT ?, ?, ?, ?, ?, 'active', ?
+     WHERE (SELECT COUNT(*) FROM api_tokens WHERE account_id = ? AND status = 'active') < ?`,
+  ).bind(
+    tokenId,
+    account.id,
+    name,
+    rawToken.slice(0, 16),
+    await sha256(rawToken),
+    now,
+    account.id,
+    MAX_ACTIVE_TOKENS,
+  ).run();
+  if (!inserted.meta?.changes) {
+    return htmlResponse(portalMessagePage(env, "Token limit reached", `You can have up to ${MAX_ACTIVE_TOKENS} active tokens. Revoke an unused token before creating another.`, true), 409);
+  }
+
   await audit(env, account.id, "api_token_created", { token_id: tokenId });
   const notification = tokenCreatedEmail(baseUrl(request, env), account.full_name, name, rawToken.slice(0, 16));
   try {
