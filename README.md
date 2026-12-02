@@ -53,6 +53,9 @@ The ingestion registry supports Atom, RSS, OAI-PMH, and the MediaWiki page-enric
 - Ingest MediaWiki RecentChanges and enrich page records with revision content.
 - Maintain source-specific checkpoints, harvest history, retry behavior, and configured harvest intervals.
 - Expose service status and harvest status through MCP tools.
+- Provide public registration, email verification, passwordless sign-in, API-token management and account-data export.
+- Enforce bearer-token authentication in production, tiered per-token rate limits and account-wide daily quotas.
+- Expose a public operational status page at `/service-status`.
 
 The retrieval service is read-only. It does not publish, edit, or delete content on IndraStra source platforms.
 
