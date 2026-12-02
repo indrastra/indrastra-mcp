@@ -13,17 +13,23 @@ IndraStra MCP is a Model Context Protocol (MCP) server that provides AI assistan
 - Worker: https://indrastra-mcp-staging.indrastra1.workers.dev/
 - MCP endpoint: https://indrastra-mcp-staging.indrastra1.workers.dev/mcp
 - Dedicated D1 database: `indrastra-mcp-staging-db`
-- Multi-source registry migration `0003_multi_source_registry.sql` applied successfully through Wrangler.
-- Migration preserved the baseline: 3,250 article rows, 3,250 FTS rows, 16 legacy harvest runs, and 2 legacy harvest-state records. Staging now contains 3,260 articles and 3,260 FTS rows: 3,250 Blogger articles and 10 Wiki pages with revision content. The run history has 27 entries, including 8 failed Wiki attempts, 1 successful Wiki harvest, and 2 later feed failures.
-- Registry contains three enabled sources: IndraStra Global Atom, IndraStra OAI-PMH, and Wiki@IndraStra.
+- Migrations `0001` through `0005` are applied to staging only. Migrations 0004–0005 add the registration portal, hashed sessions/API tokens, usage accounting and account-wide daily quotas.
+- Staging contains 3,260 articles and 3,260 FTS5 rows: 3,250 Blogger articles and 10 Wiki pages with revision content.
+- The source registry contains three enabled sources: IndraStra Global Atom, IndraStra OAI-PMH, and Wiki@IndraStra.
 - Staging Cron runs every six hours (`0 */6 * * *`); each source has its own six-hour harvest interval.
-- Atom and OAI-PMH legacy checkpoints and last-success timestamps were preserved.
-- Wiki RecentChanges Atom feed and revision API have been verified. The Wiki source is enabled in staging. Its first successful scheduled harvest imported 10 pages with revision content, and an FTS search for `BMO` returned the expected Wiki page.
-- The 12:00 UTC run on 2 December failed for Blogger Atom and OAI-PMH because their responses exceeded the then-active 1 MB limits. Worker version 29 was deployed at 15:31 UTC with adaptive Atom/RSS page-size reduction, an 8 MB OAI-PMH response cap, and structured MCP transport logs; the next six-hour scheduled run remains pending verification.
-- Health, registry landing page, MCP initialize, `tools/list`, and all five MCP tool calls passed in the post-deployment staging acceptance workflow. The independent MCP Inspector CLI also discovered all five tools and successfully called `server_status`. Staging invocation logs are enabled for scheduled-run diagnosis. MCP HTTP outcomes are emitted as structured logs without recording authorization headers or client IP addresses.
-- CI has passed the response-budget and repeat-harvest regression tests, TypeScript, npm audit, and disposable SQLite migration validation. The live staging protocol acceptance workflow is being expanded to exercise all five tools after deployment.
+- The first successful Wiki harvest imported 10 pages with revision content. An FTS search for `BMO` returned the expected Wiki page.
+- The 2 December 12:00 UTC Blogger and OAI-PMH runs failed at the then-active 1 MB response limit. Adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response budget have since been deployed. The next scheduled run is required to verify recovery and live repeat-harvest idempotency.
+- Live staging MCP acceptance passed initialization, `tools/list`, and all five MCP tools. The independent MCP Inspector CLI also discovered the tools and successfully called `server_status`.
+- Live portal acceptance passed the registration and sign-in pages, public service-status page, and unauthenticated dashboard redirect.
+- Public operational status: `/service-status`. Registration portal: `/register`; sign-in: `/login`; dashboard: `/dashboard`; account export: `/account/export`.
+- MCP API bearer-token enforcement is enabled in the production configuration. Staging permits anonymous MCP access for acceptance testing; supplied invalid tokens are rejected.
+- Initial limits are Community 120/minute and 10,000/day, Institutional 600/minute and 100,000/day, and Partner 1,200/minute and 500,000/day. Per-minute limits are per token; daily quotas are account-wide and reset at 00:00 UTC.
+- CI has passed TypeScript, Vitest, dependency audit, Wrangler type generation, migration validation, and staging protocol/portal acceptance.
+- ZeptoMail integration and transactional templates are implemented, including bounded idempotent retries. The dedicated Agent, sender-domain authentication and `ZEPTOMAIL_API_KEY` secret are not configured yet; registration email delivery remains disabled until that setup is complete.
+- A third-party AI-client acceptance test and independent security review remain release gates.
 
-Production Worker, production D1, production source enablement, and production schedules have not been changed.
+Production Worker, production D1, production source enablement, production schedule, and the `mcp.indrastra.com` DNS/Worker route have not been changed.
+
 
 ## Configured sources
 
