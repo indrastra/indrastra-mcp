@@ -153,11 +153,9 @@ export function registerTools(server: McpServer, env: Env): void {
         ? env.DB.prepare("SELECT * FROM articles WHERE url = ? LIMIT 1").bind(url)
         : env.DB.prepare("SELECT * FROM articles WHERE id = ? LIMIT 1").bind(record_id);
 
+      // Return the complete stored source content. Do not silently truncate articles:
+      // clients need the full HTML/wikitext, including tables, images and MathJax.
       const article = await statement.first<Record<string, unknown>>();
-      if (article && typeof article.content === "string" && article.content.length > 30000) {
-        article.content_truncated = true;
-        article.content = article.content.slice(0, 30000);
-      }
       return {
         content: [{
           type: "text",
