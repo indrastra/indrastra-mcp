@@ -11,7 +11,7 @@ type MediaWikiRevision = {
   "*"?: string;
 };
 
-type MediaWikiPage = { title?: string; missing?: boolean; revisions?: MediaWikiRevision[] };
+type MediaWikiPage = { title?: string; missing?: boolean; revisions?: MediaWikiRevision[]; categories?: Array<{ title?: string }>; extract?: string };
 type MediaWikiResponse = { query?: { pages?: MediaWikiPage[] }; error?: { code?: string; info?: string } };
 
 async function fetchJson(urlValue: string): Promise<MediaWikiResponse> {
@@ -75,9 +75,12 @@ export async function enrichWikiPages(articles: NormalizedArticle[]): Promise<No
     const batch = candidates.slice(offset, offset + MAX_TITLES_PER_REQUEST);
     const url = new URL(WIKI_API);
     url.searchParams.set("action", "query");
-    url.searchParams.set("prop", "revisions");
+    url.searchParams.set("prop", "revisions|categories|extracts");
     url.searchParams.set("rvslots", "main");
     url.searchParams.set("rvprop", "content|timestamp");
+    url.searchParams.set("cllimit", "max");
+    url.searchParams.set("exintro", "1");
+    url.searchParams.set("explaintext", "1");
     url.searchParams.set("format", "json");
     url.searchParams.set("formatversion", "2");
     url.searchParams.set("titles", batch.map((article) => article.source_identifier).join("|"));
@@ -98,7 +101,8 @@ export async function enrichWikiPages(articles: NormalizedArticle[]): Promise<No
         content,
         updated_date: revision?.timestamp ?? article.updated_date,
         source_datestamp: revision?.timestamp ?? article.source_datestamp,
-        abstract: article.abstract ?? content.slice(0, 1200),
+        abstract: page.extract?.trim() || article.abstract || content.slice(0, 1200),
+        categories: (page.categories ?? []).map((category) => category.title?.replace(/^Category:/, "") ?? "").filter(Boolean),
       });
     }
   }
