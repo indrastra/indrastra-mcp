@@ -30,9 +30,7 @@ export async function harvestRegisteredSources(env: Env, now = Date.now()): Prom
   for (const source of sources) {
     const key = source.source_id;
     try {
-      if (false) {
-        results[key] = { status: "success", source_id: key, source_type: source.source_type, result: undefined };
-      } else if (source.source_type === "oai-pmh") {
+      if (source.source_type === "oai-pmh") {
         results[key] = { status: "success", source_id: key, source_type: source.source_type, result: await harvestRegistryOaiPmh(env, key, source.endpoint_url, source.content_type) };
       } else if (source.source_type === "atom" || source.source_type === "rss") {
         results[key] = { status: "success", source_id: key, source_type: source.source_type, result: await harvestRegistryFeed(env, key, source.source_type, source.endpoint_url, source.content_type) };
