@@ -1,4 +1,4 @@
-import type { NormalizedArticle } from "./atom";
+import { parseFeed, type NormalizedArticle } from "./atom";
 
 const WIKI_API = "https://wiki.indrastra.com/api.php";
 const MAX_RESPONSE_BYTES = 1_000_000;
@@ -11,16 +11,8 @@ type MediaWikiRevision = {
   "*"?: string;
 };
 
-type MediaWikiPage = {
-  title?: string;
-  missing?: boolean;
-  revisions?: MediaWikiRevision[];
-};
-
-type MediaWikiResponse = {
-  query?: { pages?: MediaWikiPage[] };
-  error?: { code?: string; info?: string };
-};
+type MediaWikiPage = { title?: string; missing?: boolean; revisions?: MediaWikiRevision[] };
+type MediaWikiResponse = { query?: { pages?: MediaWikiPage[] }; error?: { code?: string; info?: string } };
 
 async function fetchJson(urlValue: string): Promise<MediaWikiResponse> {
   const url = new URL(urlValue);
@@ -53,9 +45,7 @@ async function fetchJson(urlValue: string): Promise<MediaWikiResponse> {
       }
       chunks.push(value);
     }
-  } finally {
-    reader.releaseLock();
-  }
+  } finally { reader.releaseLock(); }
   const bytes = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
@@ -68,19 +58,18 @@ function revisionContent(revision: MediaWikiRevision | undefined): string | null
   return typeof content === "string" && content.trim() ? content : null;
 }
 
-/**
- * Enrich RecentChanges feed records with full page wikitext and revision metadata.
- * Individual missing pages are left as feed records; request-level errors fail
- * the batch so the source run is marked failed and can retry on the next cycle.
- */
+/** Enrich unique RecentChanges page identities with their latest full page wikitext. */
 export async function enrichWikiPages(articles: NormalizedArticle[]): Promise<NormalizedArticle[]> {
-  const results = new Map<string, NormalizedArticle>();
-  const candidates = articles.filter((article) => article.content_type === "wiki-page" && article.source_identifier);
-  const batches: NormalizedArticle[][] = [];
-  for (let offset = 0; offset < candidates.length; offset += MAX_TITLES_PER_REQUEST) {
-    batches.push(candidates.slice(offset, offset + MAX_TITLES_PER_REQUEST));
+  const unique = new Map<string, NormalizedArticle>();
+  for (const article of articles) {
+    if (article.content_type !== "wiki-page" || !article.source_identifier) continue;
+    // RecentChanges is newest-first. Keep the first occurrence of a page in this feed.
+    if (!unique.has(article.url)) unique.set(article.url, article);
   }
-  const responses = await Promise.all(batches.map(async (batch) => {
+  const candidates = [...unique.values()];
+  const results = new Map<string, NormalizedArticle>();
+  for (let offset = 0; offset < candidates.length; offset += MAX_TITLES_PER_REQUEST) {
+    const batch = candidates.slice(offset, offset + MAX_TITLES_PER_REQUEST);
     const url = new URL(WIKI_API);
     url.searchParams.set("action", "query");
     url.searchParams.set("prop", "revisions");
@@ -93,9 +82,6 @@ export async function enrichWikiPages(articles: NormalizedArticle[]): Promise<No
     if (response.error) throw new Error(`MediaWiki API ${response.error.code ?? "error"}: ${response.error.info ?? "request failed"}`);
     const pages = response.query?.pages;
     if (!Array.isArray(pages)) throw new Error("MediaWiki API response did not contain page results.");
-    return { batch, pages };
-  }));
-  for (const { batch, pages } of responses) {
     for (const page of pages) {
       if (page.missing || !page.title) continue;
       const revision = page.revisions?.[0];
@@ -113,5 +99,11 @@ export async function enrichWikiPages(articles: NormalizedArticle[]): Promise<No
       });
     }
   }
-  return articles.map((article) => results.get(article.url) ?? article);
+  return candidates.map((article) => results.get(article.url) ?? article);
+}
+
+/** Parse a RecentChanges feed and enrich it, collapsing repeated edits to one page record. */
+export async function parseAndEnrichWikiFeed(xml: string, harvestedAt?: string): Promise<NormalizedArticle[]> {
+  const parsed = parseFeed(xml, { sourceId: "wiki-indrastra", contentType: "wiki-page", harvestedAt });
+  return enrichWikiPages(parsed.articles);
 }
