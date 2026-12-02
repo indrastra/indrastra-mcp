@@ -25,7 +25,7 @@ describe("public landing page", () => {
     expect(html).toContain("Every 6 hours");
     expect(html).toContain("Not currently harvested");
     expect(html).toContain("Source coverage and refresh schedule");
-    expect(html).toContain("#0D67D0");
+    expect(html).toContain("#0052D0");
     expect(html).toContain("#EFEFEF");
     expect(html).toContain("indrastra-mcp-transparent.png");
     expect(html).toContain("Limitations");
