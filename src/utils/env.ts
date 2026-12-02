@@ -14,6 +14,7 @@ export interface Env {
   APP_BASE_URL?: string;
   TERMS_URL?: string;
   PRIVACY_URL?: string;
+  PORTAL_TERMS_VERSION?: string;
   ZEPTOMAIL_API_KEY?: string;
   ZEPTOMAIL_FROM_EMAIL?: string;
   ZEPTOMAIL_FROM_NAME?: string;
