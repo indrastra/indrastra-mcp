@@ -99,7 +99,7 @@ export async function enrichWikiPages(articles: NormalizedArticle[]): Promise<No
       });
     }
   }
-  return candidates.map((article) => results.get(article.url) ?? article);
+  return articles.map((article) => results.get(article.url) ?? article);
 }
 
 /** Parse a RecentChanges feed and enrich it, collapsing repeated edits to one page record. */
