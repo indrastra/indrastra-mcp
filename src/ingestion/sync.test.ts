@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseAtomFeed } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
-import { fetchRegistryResponse, getRegistryCheckpoint, setRegistryCheckpoint, validateRegistryEndpoint } from "./sync";
+import { fetchRegistryFeed, fetchRegistryOai, fetchRegistryResponse, getRegistryCheckpoint, setRegistryCheckpoint, validateRegistryEndpoint } from "./sync";
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("Atom parser", () => {
   it("normalizes entry metadata and next-page link", () => {
@@ -98,6 +100,55 @@ describe("registry fetch redirect policy", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("ok", { status: 200 }));
     const response = await fetchRegistryResponse("https://wiki.indrastra.com/api.php", {});
     await expect(response.text()).resolves.toBe("ok");
+  });
+});
+
+
+describe("registry response budgets", () => {
+  it("reduces Blogger page size and retries when a feed exceeds 1 MB", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, {
+        status: 200,
+        headers: { "content-type": "application/atom+xml", "content-length": "1200000" },
+      }))
+      .mockResolvedValueOnce(new Response("<feed></feed>", {
+        status: 200,
+        headers: { "content-type": "application/atom+xml" },
+      }));
+
+    const xml = await fetchRegistryFeed(
+      "https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom&max-results=10",
+    );
+
+    expect(xml).toBe("<feed></feed>");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("max-results=10");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("max-results=5");
+    expect(fetchMock.mock.calls.every((call) => (call[1] as RequestInit).redirect === "manual")).toBe(true);
+  });
+
+  it("rejects an OAI-PMH response whose declared size exceeds 8 MB", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, {
+      status: 200,
+      headers: { "content-type": "application/xml", "content-length": "8000001" },
+    }));
+
+    await expect(fetchRegistryOai(
+      "https://oai.indrastra.com/?verb=ListRecords&metadataPrefix=oai_dc",
+    )).rejects.toThrow("Registry OAI-PMH response exceeds the 8 MB safety limit.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("enforces the OAI-PMH 8 MB limit while streaming when content-length is absent", async () => {
+    const oversized = new Uint8Array(8_000_001);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(oversized, {
+      status: 200,
+      headers: { "content-type": "application/xml" },
+    }));
+
+    await expect(fetchRegistryOai(
+      "https://oai.indrastra.com/?verb=ListRecords&metadataPrefix=oai_dc",
+    )).rejects.toThrow("Registry OAI-PMH response exceeds the 8 MB safety limit.");
   });
 });
 
