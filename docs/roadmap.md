@@ -46,7 +46,9 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 
 - [x] Implement initial read-only MCP tool surface.
 - [x] Implement server status, search, article retrieval, latest articles, and harvest status tools.
-- [x] Add unit-level MCP tool contract tests for registration, input validation, parameter binding, empty searches, and degraded status.\n- [x] Add HTTP transport test for MCP initialization through the Worker `/mcp` route.\n- [ ] Validate tool discovery, invocation, protocol errors, and transport behavior using MCP Inspector and at least one independent MCP client.
+- [x] Add unit-level MCP tool contract tests for registration, input validation, parameter binding, empty searches, and degraded status.
+- [x] Add HTTP transport test for MCP initialization through the Worker `/mcp` route.
+- [ ] Validate tool discovery, invocation, protocol errors, and transport behavior using MCP Inspector and at least one independent MCP client.
 - [ ] Test source traceability and empty-result behavior.
 
 ## Phase 5 — Staging and production
@@ -107,8 +109,9 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [ ] Apply migration to staging after explicit approval; preserve source/run/state rows, corpus, checkpoints, and FTS integrity.
 - [x] Validate migration 0003 in disposable SQLite fixture (rowids, metadata, source/run/state mappings, FTS rebuild and triggers).
 - [x] Register Wiki@IndraStra as a candidate source; validate its feed/API endpoint before enabling (source remains disabled pending enrichment validation).
-- [ ] Add source and content-type filters to search and latest-publication tools.
-- [ ] Test independent checkpoints, source failures, disabled sources, deduplication, and content priority.
+- [x] Add source and content-type filters to search and latest-publication tools.
+- [x] Test source failures and disabled-source dispatch; enforce source priority in upserts.
+- [ ] Expand integration tests for independent checkpoints, invalid endpoints, cross-source deduplication, and recovery.
 - [x] Implement and CI-validate MediaWiki RecentChanges-to-page-content enrichment adapter.
 - [x] Keep source administration private; MCP retrieval tools remain read-only.
 
