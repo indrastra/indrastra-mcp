@@ -2,93 +2,113 @@
 
 **Connecting IndraStra Knowledge to AI**
 
-IndraStra MCP is a Model Context Protocol (MCP) server designed to provide AI assistants, agent platforms, and applications with structured discovery and retrieval access to IndraStra publications.
-
-The project exposes publication search and retrieval tools with source URLs and available bibliographic metadata, allowing connected AI clients to work with IndraStra's published knowledge.
+IndraStra MCP is a Model Context Protocol (MCP) server that provides AI assistants, agent platforms, and applications with structured discovery and retrieval access to IndraStra publications and knowledge resources.
 
 ## Project status
 
-**Staging deployed; initial harvest completed successfully. Scheduled-harvest reliability and MCP-client acceptance testing are in progress.**
+**Multi-source ingestion is deployed to staging. Production remains isolated and unchanged.**
 
-### Verified staging milestone (November 30, 2026)
+### Staging status — 2 December 2026
 
-- Staging Worker deployed and responding: https://indrastra-mcp-staging.indrastra1.workers.dev/
+- Worker: https://indrastra-mcp-staging.indrastra1.workers.dev/
 - MCP endpoint: https://indrastra-mcp-staging.indrastra1.workers.dev/mcp
-- Dedicated staging D1 database: `indrastra-mcp-staging-db`
-- Manual staging harvest trigger authenticated and accepted.
-- Atom harvest completed successfully: 450 records seen and added.
-- OAI-PMH harvest completed successfully: 59 records seen, 0 added/updated.
-- Staging article table contains 450 records.
-- FTS5 index contains 450 indexed records and a live MATCH query returned results.
-- Atom checkpoint advanced to start-index 451 (page size 50).
-- No errors were recorded in the initial source harvest runs.
-- Staging Cron is configured as `0 */6 * * *` (every six hours). The first automatic scheduled execution remains to be verified.
-- Production resources remain isolated and untouched by staging validation.
+- Dedicated D1 database: `indrastra-mcp-staging-db`
+- Multi-source registry migration `0003_multi_source_registry.sql` applied successfully through Wrangler.
+- Existing data preserved: 3,250 article rows, 3,250 FTS rows, 16 harvest runs, and 2 harvest-state records.
+- Registry contains three enabled sources: IndraStra Global Atom, IndraStra OAI-PMH, and Wiki@IndraStra.
+- Staging Cron checks source schedules hourly; each source has its own six-hour harvest interval.
+- Atom and OAI-PMH legacy checkpoints and last-success timestamps were preserved.
+- Wiki RecentChanges Atom feed and revision API have been verified. The Wiki source is enabled in staging; its first scheduled harvest is awaiting confirmation.
+- Health, registry landing page, MCP initialize, `tools/list`, and `server_status` JSON-RPC smoke tests passed.
+- CI passes with `npm ci`, zero high-severity npm audit findings, Wrangler type generation, TypeScript, Vitest, and disposable SQLite migration validation.
 
-The next acceptance milestone is to verify the next scheduled run, checkpoint advancement, repeat-harvest idempotency, and MCP tool behavior through an external MCP client.
+Production Worker, production D1, production source enablement, and production schedules have not been changed.
 
-## Initial data sources
+## Configured sources
 
-- **Atom feed:** https://www.indrastra.com/feeds/posts/default?alt=atom
-- **OAI-PMH:** https://oai.indrastra.com/
+| Source | Type | Endpoint |
+|---|---|---|
+| IndraStra Global | Atom | [Blogger Atom feed](https://www.indrastra.com/feeds/posts/default?alt=atom) |
+| IndraStra OAI-PMH | OAI-PMH | [OAI-PMH base URL](https://oai.indrastra.com/) |
+| Wiki@IndraStra | MediaWiki RecentChanges Atom | [RecentChanges feed](https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=50&urlversion=1) |
 
-Live source inspection was completed on November 30, 2026. Blogger Atom reported approximately 5,216 posts; a 50-entry page size was verified for archive harvesting. OAI-PMH advertises `oai_dc`; the inspected ListRecords response returned 59 records. Atom is preferred for richer HTML article content.
+The ingestion registry supports Atom, RSS, OAI-PMH, and the MediaWiki page-enrichment adapter. Only the three sources above are currently registered in staging.
 
-## Capabilities implemented
+## Capabilities
 
-- Search IndraStra publications.
-- Retrieve articles and available metadata.
+- Search indexed IndraStra publications using FTS5 and BM25 ranking.
+- Retrieve individual records and available bibliographic metadata.
 - Discover latest publications.
-- Return canonical source URLs.
-- FTS5 full-text search with BM25 ranking.
-- Atom and OAI-PMH ingestion, normalization, deduplication, checkpointing, and run tracking.
-- Read-only MCP retrieval service.
+- Filter search and latest-publication results by source ID and content type.
+- Return canonical source URLs and source metadata.
+- Harvest Atom and RSS feeds through registered endpoints.
+- Harvest OAI-PMH records with resumption-token handling.
+- Ingest MediaWiki RecentChanges and enrich page records with revision content.
+- Maintain source-specific checkpoints, harvest history, retry behavior, and configured harvest intervals.
+- Expose service status and harvest status through MCP tools.
 
-The initial service is read-only and does not publish, edit, or delete IndraStra content.
+The retrieval service is read-only. It does not publish, edit, or delete content on IndraStra source platforms.
 
 ## Architecture
 
 ```
-Atom + OAI-PMH
-      |
-      v
-Feed ingestion and normalization
-      |
-      v
-Cloudflare D1
-      |
-      v
-FTS5 search and retrieval
-      |
-      v
-MCP server
-      |
-      v
-AI assistants and agent clients
+Blogger Atom/RSS ─┐
+OAI-PMH ──────────┼──> Source registry and adapters
+MediaWiki ────────┘             |
+                                v
+                     Cloudflare Worker scheduler
+                                |
+                                v
+                      Cloudflare D1 registry
+                                |
+                                v
+                       Articles + FTS5 index
+                                |
+                                v
+                         MCP tools / HTTP
+                                |
+                                v
+                   AI assistants and MCP clients
 ```
 
-Cloudflare Workers and D1 are the initial infrastructure. Separate staging and production databases exist in APAC. Staging is isolated and deploys through a manual GitHub Actions workflow. Staging harvests are scheduled every six hours; production is configured separately. Atom archive backfill processes the latest page plus up to eight archive pages per scheduled run. R2 and semantic search may be added only if measured requirements justify them.
+Cloudflare Workers and D1 are the initial infrastructure. Staging and production use separate databases and deployment environments. Staging deployment is controlled through a manual GitHub Actions workflow. The scheduler checks registered sources hourly and harvests only those whose individual interval has elapsed.
+
+## MCP tools
+
+- `server_status` — service, index, and source-registry status.
+- `search_indrastra` — full-text search with optional source and content-type filters.
+- `get_article` — retrieve a record by canonical URL or record ID.
+- `get_latest_articles` — list recent records with optional source and content-type filters.
+- `get_harvest_status` — inspect recent runs and source-specific checkpoints.
+
+## Remaining pre-production work
+
+- Confirm a successful first scheduled Wiki harvest and verify that page records contain revision content.
+- Complete acceptance with independent third-party MCP clients.
+- Design and implement the separate user registration, authentication, and API-token management portal.
+- Complete staging soak testing before any production rollout.
 
 ## Relationship to IndraStra services
 
-- **IndraStra ID** handles persistent identifiers and resolution. ARK integration is a future optional enhancement; this project does not depend on the ARK rebuild.
+- **IndraStra ID** handles persistent identifiers and resolution. ARK integration is an optional future enhancement; this project does not depend on the ARK rebuild.
 - **IndraStra MCP** provides AI-compatible discovery and retrieval.
-- **IndraStra AI** may later use the same retrieval layer to power a reader-facing conversational interface.
+- **IndraStra AI** may later use the same retrieval layer for a reader-facing conversational interface.
 
 ## Repository documentation
 
 - [Architecture](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)
 - [Feed ingestion details](docs/ingestion.md)
+- [Multi-source ingestion](docs/multi-source.md)
 - [Staging deployment](docs/staging.md)
 
 ## Development
 
-Do not commit credentials or local environment files. Use Cloudflare secret management for deployment credentials and the staging harvest trigger token.
+Use Node.js 22 or later. Install locked dependencies with `npm ci`. Do not commit credentials or local environment files. Use Cloudflare secret management for deployment credentials and the staging harvest trigger token.
 
 ## Security
 
-Please do not disclose vulnerabilities in public issues. A dedicated security reporting process will be documented before production release.
+Do not disclose vulnerabilities in public issues. A dedicated security reporting process will be documented before production release.
 
 ## License
 
