@@ -1,0 +1,411 @@
+import type { Env } from "../utils/env";
+import {
+  createSession,
+  getPortalAccount,
+  revokeSession,
+  clearSessionCookie,
+  type PortalAccount,
+} from "./auth";
+import {
+  PortalEmailDeliveryError,
+  PortalEmailNotConfiguredError,
+  loginEmail,
+  sendPortalEmail,
+  verificationEmail,
+} from "./email";
+import {
+  dashboardPage,
+  loginContinuePage,
+  loginPage,
+  portalMessagePage,
+  registerPage,
+  tokenCreatedPage,
+  verifyPage,
+} from "./pages";
+import { escapeHtml, isSameOriginPost, randomToken, sha256 } from "./security";
+
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const VERIFICATION_TTL_MS = 30 * 60 * 1000;
+const LOGIN_TTL_MS = 15 * 60 * 1000;
+const MAX_ACTIVE_TOKENS = 5;
+
+type AccountRow = PortalAccount & { access_purpose: string };
+type ActionTokenRow = { id: string; account_id: string; purpose: string; expires_at: string; consumed_at: string | null };
+type PortalTokenRow = {
+  id: string;
+  name: string;
+  token_prefix: string;
+  status: string;
+  created_at: string;
+  last_used_at: string | null;
+  requests_30d: number;
+};
+
+function htmlResponse(body: string, status = 200, extraHeaders: HeadersInit = {}): Response {
+  return new Response(body, {
+    status,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      ...extraHeaders,
+    },
+  });
+}
+
+function redirect(path: string, cookie?: string): Response {
+  const headers = new Headers({ Location: path, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+  if (cookie) headers.set("Set-Cookie", cookie);
+  return new Response(null, { status: 303, headers });
+}
+
+function isValidEmail(email: string): boolean {
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+async function allow(binding: Env["REGISTRATION_RATE_LIMITER"] | Env["EMAIL_RATE_LIMITER"], key: string): Promise<boolean> {
+  if (!binding) return true;
+  const result = await binding.limit({ key });
+  return result.success;
+}
+
+async function audit(env: Env, accountId: string | null, eventType: string, metadata: Record<string, unknown> = {}): Promise<void> {
+  await env.DB.prepare(
+    "INSERT INTO account_events (account_id, event_type, metadata_json, created_at) VALUES (?, ?, ?, ?)",
+  ).bind(accountId, eventType, JSON.stringify(metadata), new Date().toISOString()).run();
+}
+
+function baseUrl(request: Request, env: Env): string {
+  return (env.APP_BASE_URL ?? new URL(request.url).origin).replace(/\/$/, "");
+}
+
+function formString(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? value.trim() : "";
+}
+
+async function readForm(request: Request): Promise<FormData | null> {
+  const length = Number(request.headers.get("Content-Length") ?? "0");
+  if (length > 8192) return null;
+  try {
+    return await request.formData();
+  } catch {
+    return null;
+  }
+}
+
+async function issueActionToken(
+  env: Env,
+  accountId: string,
+  purpose: "verify_email" | "login",
+  ttlMs: number,
+): Promise<{ id: string; raw: string }> {
+  const now = new Date();
+  const raw = randomToken(32);
+  const id = crypto.randomUUID();
+  const expiresAt = new Date(now.getTime() + ttlMs).toISOString();
+  await env.DB.prepare(
+    "UPDATE email_action_tokens SET consumed_at = ? WHERE account_id = ? AND purpose = ? AND consumed_at IS NULL",
+  ).bind(now.toISOString(), accountId, purpose).run();
+  await env.DB.prepare(
+    "INSERT INTO email_action_tokens (id, account_id, token_hash, purpose, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+  ).bind(id, accountId, await sha256(raw), purpose, expiresAt, now.toISOString()).run();
+  return { id, raw };
+}
+
+async function sendActionEmail(
+  env: Env,
+  email: string,
+  base: string,
+  purpose: "verify_email" | "login",
+  rawToken: string,
+): Promise<void> {
+  const message = purpose === "verify_email"
+    ? verificationEmail(base, rawToken)
+    : loginEmail(base, rawToken);
+  await sendPortalEmail(
+    env,
+    email,
+    purpose === "verify_email" ? "Verify your IndraStra MCP account" : "Your IndraStra MCP sign-in link",
+    message.html,
+    message.text,
+  );
+}
+
+async function handleRegister(request: Request, env: Env): Promise<Response> {
+  if (!isSameOriginPost(request)) return htmlResponse(registerPage(env, "Request origin could not be verified.", true), 403);
+  if (!env.ZEPTOMAIL_API_KEY) return htmlResponse(registerPage(env, "Email verification is temporarily unavailable. Please try again later.", true), 503);
+  const form = await readForm(request);
+  if (!form) return htmlResponse(registerPage(env, "The submitted form is invalid or too large.", true), 400);
+
+  const fullName = formString(form, "full_name");
+  const email = formString(form, "email").toLowerCase();
+  const organization = formString(form, "organization").slice(0, 160) || null;
+  const purpose = formString(form, "purpose");
+  const accepted = formString(form, "terms") === "yes";
+  if (fullName.length < 2 || fullName.length > 120 || !isValidEmail(email) || purpose.length < 10 || purpose.length > 1000 || !accepted) {
+    return htmlResponse(registerPage(env, "Check the required fields and accept the Terms of Service and Privacy Policy.", true), 400);
+  }
+
+  if (!await allow(env.REGISTRATION_RATE_LIMITER, await sha256(email))) {
+    return htmlResponse(registerPage(env, "Too many registration attempts for this email address. Wait one minute and try again.", true), 429, { "Retry-After": "60" });
+  }
+
+  const existing = await env.DB.prepare(
+    "SELECT id, email, full_name, organization, status, tier, access_purpose FROM accounts WHERE email = ? LIMIT 1",
+  ).bind(email).first<AccountRow>();
+
+  // Do not reveal whether an email address already has an account.
+  if (existing && existing.status !== "pending_verification") {
+    return htmlResponse(registerPage(env, "If this address is eligible, verification instructions will be sent shortly."), 202);
+  }
+
+  const now = new Date().toISOString();
+  const accountId = existing?.id ?? crypto.randomUUID();
+  if (existing) {
+    await env.DB.prepare(
+      "UPDATE accounts SET full_name = ?, organization = ?, access_purpose = ?, terms_version = ?, terms_accepted_at = ?, updated_at = ? WHERE id = ? AND status = 'pending_verification'",
+    ).bind(
+      fullName, organization, purpose, env.PORTAL_TERMS_VERSION ?? "legal-kit-current",
+      now, now, accountId,
+    ).run();
+  } else {
+    await env.DB.prepare(
+      `INSERT INTO accounts
+       (id, email, full_name, organization, access_purpose, status, tier, terms_version, terms_accepted_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'pending_verification', 'community', ?, ?, ?, ?)`,
+    ).bind(
+      accountId, email, fullName, organization, purpose,
+      env.PORTAL_TERMS_VERSION ?? "legal-kit-current", now, now, now,
+    ).run();
+  }
+
+  const action = await issueActionToken(env, accountId, "verify_email", VERIFICATION_TTL_MS);
+  try {
+    await sendActionEmail(env, email, baseUrl(request, env), "verify_email", action.raw);
+  } catch (error) {
+    await env.DB.prepare("UPDATE email_action_tokens SET consumed_at = ? WHERE id = ?")
+      .bind(new Date().toISOString(), action.id).run();
+    await audit(env, accountId, "verification_email_failed", {
+      provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
+      error_type: error instanceof Error ? error.name : "unknown",
+    });
+    const status = error instanceof PortalEmailNotConfiguredError ? 503 : 502;
+    return htmlResponse(registerPage(env, "We could not send the verification email. Please try again later.", true), status);
+  }
+
+  await audit(env, accountId, existing ? "verification_email_resent" : "account_registration_started");
+  return htmlResponse(registerPage(env, "If this address is eligible, verification instructions will be sent shortly."), 202);
+}
+
+async function handleVerify(request: Request, env: Env): Promise<Response> {
+  if (!isSameOriginPost(request)) return htmlResponse(portalMessagePage(env, "Verification failed", "Request origin could not be verified.", true), 403);
+  const form = await readForm(request);
+  const raw = form ? formString(form, "token") : "";
+  if (!raw) return htmlResponse(portalMessagePage(env, "Verification failed", "The verification link is invalid or expired.", true), 400);
+
+  const token = await env.DB.prepare(
+    "SELECT id, account_id, purpose, expires_at, consumed_at FROM email_action_tokens WHERE token_hash = ? AND purpose = 'verify_email' LIMIT 1",
+  ).bind(await sha256(raw)).first<ActionTokenRow>();
+  const now = new Date().toISOString();
+  if (!token || token.consumed_at || token.expires_at <= now) {
+    return htmlResponse(portalMessagePage(env, "Verification failed", "The verification link is invalid, expired, or already used.", true), 400);
+  }
+
+  const consumed = await env.DB.prepare(
+    "UPDATE email_action_tokens SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND expires_at > ?",
+  ).bind(now, token.id, now).run();
+  if ((consumed.meta?.changes ?? 0) !== 1) {
+    return htmlResponse(portalMessagePage(env, "Verification failed", "The verification link is invalid, expired, or already used.", true), 400);
+  }
+
+  const activated = await env.DB.prepare(
+    "UPDATE accounts SET status = 'active', verified_at = ?, updated_at = ? WHERE id = ? AND status = 'pending_verification'",
+  ).bind(now, now, token.account_id).run();
+  const account = await env.DB.prepare(
+    "SELECT id, email, full_name, organization, status, tier FROM accounts WHERE id = ? LIMIT 1",
+  ).bind(token.account_id).first<PortalAccount>();
+  if (!account || account.status !== "active") {
+    return htmlResponse(portalMessagePage(env, "Verification failed", "This account cannot be activated. Contact support.", true), 409);
+  }
+
+  await audit(env, token.account_id, activated.meta?.changes ? "email_verified" : "email_verification_reused");
+  const cookie = await createSession(env, token.account_id);
+  return redirect("/dashboard", cookie);
+}
+
+async function handleLoginRequest(request: Request, env: Env): Promise<Response> {
+  if (!isSameOriginPost(request)) return htmlResponse(loginPage(env, "Request origin could not be verified.", true), 403);
+  if (!env.ZEPTOMAIL_API_KEY) return htmlResponse(loginPage(env, "Email sign-in is temporarily unavailable. Please try again later.", true), 503);
+  const form = await readForm(request);
+  const email = form ? formString(form, "email").toLowerCase() : "";
+  if (!isValidEmail(email)) return htmlResponse(loginPage(env, "Enter a valid email address.", true), 400);
+  if (!await allow(env.EMAIL_RATE_LIMITER, await sha256(email))) {
+    return htmlResponse(loginPage(env, "Too many sign-in requests. Wait one minute and try again.", true), 429, { "Retry-After": "60" });
+  }
+
+  const account = await env.DB.prepare(
+    "SELECT id, email, full_name, organization, status, tier FROM accounts WHERE email = ? AND status = 'active' LIMIT 1",
+  ).bind(email).first<PortalAccount>();
+  if (account) {
+    const action = await issueActionToken(env, account.id, "login", LOGIN_TTL_MS);
+    try {
+      await sendActionEmail(env, account.email, baseUrl(request, env), "login", action.raw);
+      await audit(env, account.id, "login_email_sent");
+    } catch (error) {
+      await env.DB.prepare("UPDATE email_action_tokens SET consumed_at = ? WHERE id = ?")
+        .bind(new Date().toISOString(), action.id).run();
+      await audit(env, account.id, "login_email_failed", {
+        provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
+        error_type: error instanceof Error ? error.name : "unknown",
+      });
+      const status = error instanceof PortalEmailNotConfiguredError ? 503 : 502;
+      return htmlResponse(loginPage(env, "We could not send the sign-in email. Please try again later.", true), status);
+    }
+  }
+  return htmlResponse(loginPage(env, "If an active account exists for this address, a sign-in link will arrive shortly."));
+}
+
+async function handleLoginContinue(request: Request, env: Env): Promise<Response> {
+  if (!isSameOriginPost(request)) return htmlResponse(portalMessagePage(env, "Sign-in failed", "Request origin could not be verified.", true), 403);
+  const form = await readForm(request);
+  const raw = form ? formString(form, "token") : "";
+  if (!raw) return htmlResponse(portalMessagePage(env, "Sign-in failed", "The sign-in link is invalid or expired.", true), 400);
+
+  const token = await env.DB.prepare(
+    "SELECT id, account_id, purpose, expires_at, consumed_at FROM email_action_tokens WHERE token_hash = ? AND purpose = 'login' LIMIT 1",
+  ).bind(await sha256(raw)).first<ActionTokenRow>();
+  const now = new Date().toISOString();
+  if (!token || token.consumed_at || token.expires_at <= now) {
+    return htmlResponse(portalMessagePage(env, "Sign-in failed", "The sign-in link is invalid, expired, or already used.", true), 400);
+  }
+
+  const consumed = await env.DB.prepare(
+    "UPDATE email_action_tokens SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND expires_at > ?",
+  ).bind(now, token.id, now).run();
+  if ((consumed.meta?.changes ?? 0) !== 1) {
+    return htmlResponse(portalMessagePage(env, "Sign-in failed", "The sign-in link is invalid, expired, or already used.", true), 400);
+  }
+  const account = await env.DB.prepare(
+    "SELECT id, email, full_name, organization, status, tier FROM accounts WHERE id = ? AND status = 'active' LIMIT 1",
+  ).bind(token.account_id).first<PortalAccount>();
+  if (!account) return htmlResponse(portalMessagePage(env, "Sign-in failed", "This account is not active.", true), 403);
+
+  await audit(env, account.id, "login_completed");
+  return redirect("/dashboard", await createSession(env, account.id));
+}
+
+async function handleDashboard(request: Request, env: Env): Promise<Response> {
+  const account = await getPortalAccount(request, env);
+  if (!account) return redirect("/login");
+  const result = await env.DB.prepare(
+    `SELECT t.id, t.name, t.token_prefix, t.status, t.created_at, t.last_used_at,
+            COALESCE(SUM(CASE WHEN u.usage_date >= date('now', '-30 days') THEN u.request_count ELSE 0 END), 0) AS requests_30d
+     FROM api_tokens t
+     LEFT JOIN api_token_usage u ON u.token_id = t.id
+     WHERE t.account_id = ?
+     GROUP BY t.id
+     ORDER BY t.created_at DESC`,
+  ).bind(account.id).all<PortalTokenRow>();
+  return htmlResponse(dashboardPage(env, account, result.results));
+}
+
+async function handleCreateToken(request: Request, env: Env): Promise<Response> {
+  if (!isSameOriginPost(request)) return htmlResponse(portalMessagePage(env, "Token creation failed", "Request origin could not be verified.", true), 403);
+  const account = await getPortalAccount(request, env);
+  if (!account) return redirect("/login");
+  const form = await readForm(request);
+  const name = (form ? formString(form, "name") : "Default").slice(0, 80) || "Default";
+  const active = await env.DB.prepare(
+    "SELECT COUNT(*) AS count FROM api_tokens WHERE account_id = ? AND status = 'active'",
+  ).bind(account.id).first<{ count: number }>();
+  if ((active?.count ?? 0) >= MAX_ACTIVE_TOKENS) {
+    return htmlResponse(portalMessagePage(env, "Token limit reached", `You can have up to ${MAX_ACTIVE_TOKENS} active tokens. Revoke an unused token before creating another.`, true), 409);
+  }
+
+  const stage = env.DEPLOYMENT_STAGE === "production" ? "live" : "test";
+  const rawToken = `is_${stage}_${randomToken(32)}`;
+  const tokenId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    "INSERT INTO api_tokens (id, account_id, name, token_prefix, token_hash, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)",
+  ).bind(tokenId, account.id, name, rawToken.slice(0, 16), await sha256(rawToken), now).run();
+  await audit(env, account.id, "api_token_created", { token_id: tokenId });
+  return htmlResponse(tokenCreatedPage(env, rawToken), 201);
+}
+
+async function handleRevokeToken(request: Request, env: Env): Promise<Response> {
+  if (!isSameOriginPost(request)) return htmlResponse(portalMessagePage(env, "Token revocation failed", "Request origin could not be verified.", true), 403);
+  const account = await getPortalAccount(request, env);
+  if (!account) return redirect("/login");
+  const form = await readForm(request);
+  const tokenId = form ? formString(form, "token_id") : "";
+  if (!tokenId) return redirect("/dashboard");
+  const now = new Date().toISOString();
+  const result = await env.DB.prepare(
+    "UPDATE api_tokens SET status = 'revoked', revoked_at = ? WHERE id = ? AND account_id = ? AND status = 'active'",
+  ).bind(now, tokenId, account.id).run();
+  if (result.meta?.changes) await audit(env, account.id, "api_token_revoked", { token_id: tokenId });
+  return redirect("/dashboard");
+}
+
+async function handleLogout(request: Request, env: Env): Promise<Response> {
+  if (!isSameOriginPost(request)) return htmlResponse(portalMessagePage(env, "Sign-out failed", "Request origin could not be verified.", true), 403);
+  const account = await getPortalAccount(request, env);
+  await revokeSession(request, env);
+  if (account) await audit(env, account.id, "session_revoked");
+  return redirect("/login", clearSessionCookie());
+}
+
+export async function handlePortalRequest(request: Request, env: Env): Promise<Response | null> {
+  const url = new URL(request.url);
+  const route = url.pathname;
+
+  if (route === "/register" && request.method === "GET") return htmlResponse(registerPage(env));
+  if (route === "/api/register" && request.method === "POST") return handleRegister(request, env);
+  if (route === "/verify" && request.method === "GET") {
+    const token = url.searchParams.get("token") ?? "";
+    if (!token || token.length > 160) return htmlResponse(portalMessagePage(env, "Verification link unavailable", "The verification link is invalid or incomplete.", true), 400);
+    return htmlResponse(verifyPage(env, token));
+  }
+  if (route === "/api/verify" && request.method === "POST") return handleVerify(request, env);
+  if (route === "/login" && request.method === "GET") return htmlResponse(loginPage(env));
+  if (route === "/api/login" && request.method === "POST") return handleLoginRequest(request, env);
+  if (route === "/login/continue" && request.method === "GET") {
+    const token = url.searchParams.get("token") ?? "";
+    if (!token || token.length > 160) return htmlResponse(portalMessagePage(env, "Sign-in link unavailable", "The sign-in link is invalid or incomplete.", true), 400);
+    return htmlResponse(loginContinuePage(env, token));
+  }
+  if (route === "/api/login/continue" && request.method === "POST") return handleLoginContinue(request, env);
+  if (route === "/dashboard" && request.method === "GET") return handleDashboard(request, env);
+  if (route === "/api/tokens" && request.method === "POST") return handleCreateToken(request, env);
+  if (route === "/api/tokens/revoke" && request.method === "POST") return handleRevokeToken(request, env);
+  if (route === "/logout" && request.method === "POST") return handleLogout(request, env);
+
+  const portalPaths = new Set([
+    "/register", "/api/register", "/verify", "/api/verify", "/login", "/api/login",
+    "/login/continue", "/api/login/continue", "/dashboard", "/api/tokens",
+    "/api/tokens/revoke", "/logout",
+  ]);
+  if (portalPaths.has(route)) {
+    return new Response("Method not allowed", {
+      status: 405,
+      headers: { Allow: route.startsWith("/api/") || route === "/logout" ? "POST" : "GET", "Cache-Control": "no-store" },
+    });
+  }
+  return null;
+}
+
+export async function cleanupPortalData(env: Env): Promise<void> {
+  const now = new Date().toISOString();
+  const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const auditCutoff = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM email_action_tokens WHERE expires_at < ? OR consumed_at < ?").bind(now, old),
+    env.DB.prepare("DELETE FROM account_sessions WHERE expires_at < ? OR revoked_at < ?").bind(now, old),
+    env.DB.prepare("DELETE FROM api_token_usage WHERE usage_date < date('now', '-13 months')"),
+    env.DB.prepare("DELETE FROM account_events WHERE created_at < ?").bind(auditCutoff),
+  ]);
+}
