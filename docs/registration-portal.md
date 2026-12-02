@@ -74,7 +74,7 @@ Required setup:
    - Production: configure only before the production release.
 5. Run the registration, verification, sign-in, token-notification and delivery-failure tests on staging.
 
-The staging and production API endpoint and sender name/address are configured as non-secret Worker variables. The API token itself is a secret.
+The staging and production API endpoint and sender name/address are configured as non-secret Worker variables. The API token itself is a secret. Transient 408/429/5xx and network failures are retried up to three attempts with the same Zoho CPaaS idempotency key; redirects are rejected.
 
 ## Release gates still open
 
