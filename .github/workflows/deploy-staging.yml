@@ -5,7 +5,8 @@ on:
   push:
     branches: [feature/multi-source-registry]
     paths:
-      - "src/**"
+      - "src/**/*.ts"
+      - "!src/**/*.test.ts"
       - "public/**"
       - "wrangler.jsonc"
       - "package.json"
