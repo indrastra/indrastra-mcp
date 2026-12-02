@@ -23,6 +23,7 @@ IndraStra MCP is a Model Context Protocol (MCP) server that provides AI assistan
 - Live portal acceptance passed the registration and sign-in pages, public service-status page, and unauthenticated dashboard redirect.
 - Public operational status: `/service-status`. Registration portal: `/register`; sign-in: `/login`; dashboard: `/dashboard`; account export: `/account/export`.
 - MCP API bearer-token enforcement is enabled in the production configuration. Staging permits anonymous MCP access for acceptance testing; supplied invalid tokens are rejected.
+- Live staging acceptance also created and removed a temporary account/token, verified bearer-token authentication, confirmed D1 usage accounting, and confirmed that the account-wide daily quota returns HTTP 429 when exhausted. Cleanup left zero test accounts, API tokens, or usage rows.
 - Initial limits are Community 120/minute and 10,000/day, Institutional 600/minute and 100,000/day, and Partner 1,200/minute and 500,000/day. Per-minute limits are per token; daily quotas are account-wide and reset at 00:00 UTC.
 - CI has passed TypeScript, Vitest, dependency audit, Wrangler type generation, migration validation, and staging protocol/portal acceptance.
 - ZeptoMail integration and transactional templates are implemented, including bounded idempotent retries. The dedicated Agent, sender-domain authentication and `ZEPTOMAIL_API_KEY` secret are not configured yet; registration email delivery remains disabled until that setup is complete.
