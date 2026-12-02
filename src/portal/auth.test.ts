@@ -49,23 +49,42 @@ describe("portal authentication", () => {
     expect(queryHash).not.toBe(raw);
   });
 
-  it("records daily usage and last-used timestamps in one D1 batch", async () => {
-    const batch = vi.fn().mockResolvedValue([]);
+  it("atomically records daily usage and last-used timestamps", async () => {
     const prepared: Array<{ sql: string; values: unknown[] }> = [];
     const DB = {
       prepare: (sql: string) => ({
         bind: (...values: unknown[]) => {
           prepared.push({ sql, values });
-          return { sql, values };
+          return {
+            first: async () => ({ request_count: 1 }),
+            run: async () => ({ success: true, meta: { changes: 1 } }),
+          };
         },
       }),
-      batch,
     };
-    await recordApiTokenUsage({ DB } as unknown as Env, "token-1");
-    expect(batch).toHaveBeenCalledTimes(1);
+    await expect(recordApiTokenUsage({ DB } as unknown as Env, "token-1", 10_000)).resolves.toBe(true);
     expect(prepared).toHaveLength(2);
-    expect(prepared[0].sql).toContain("UPDATE api_tokens SET last_used_at");
-    expect(prepared[1].sql).toContain("ON CONFLICT(token_id, usage_date) DO UPDATE");
-    expect(prepared[1].values[0]).toBe("token-1");
+    expect(prepared[0].sql).toContain("ON CONFLICT(token_id, usage_date) DO UPDATE");
+    expect(prepared[0].sql).toContain("RETURNING request_count");
+    expect(prepared[0].values).toEqual(["token-1", expect.any(String), expect.any(String), 10_000]);
+    expect(prepared[1].sql).toContain("UPDATE api_tokens SET last_used_at");
+    expect(prepared[1].values[1]).toBe("token-1");
+  });
+
+  it("does not update last-used time after the daily quota is exhausted", async () => {
+    const prepared: string[] = [];
+    const DB = {
+      prepare: (sql: string) => ({
+        bind: () => {
+          prepared.push(sql);
+          return {
+            first: async () => null,
+            run: async () => ({ success: true, meta: { changes: 1 } }),
+          };
+        },
+      }),
+    };
+    await expect(recordApiTokenUsage({ DB } as unknown as Env, "token-1", 1)).resolves.toBe(false);
+    expect(prepared).toHaveLength(1);
   });
 });
