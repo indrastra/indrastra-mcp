@@ -80,7 +80,11 @@ export async function sendPortalEmail(
       return;
     }
 
-    await response.body?.cancel();
+    const errorBody = await response.text();
+    if (/TM_7001|Duplicate idempotency key/i.test(errorBody)) {
+      // The provider already accepted this idempotent submission on an earlier attempt.
+      return;
+    }
     if (!transientStatuses.has(response.status) || attempt === 2) {
       throw new PortalEmailDeliveryError(response.status);
     }
