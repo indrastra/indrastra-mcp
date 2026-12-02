@@ -2,10 +2,6 @@ name: Deploy Staging
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/multi-source-registry]
-    paths:
-      - wrangler.jsonc
 
 permissions:
   contents: read
