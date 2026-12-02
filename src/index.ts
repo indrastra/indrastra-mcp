@@ -76,7 +76,7 @@ export default {
       });
     }
 
-    if (url.pathname === "/status" && request.method === "GET") {
+    if ((url.pathname === "/status" || url.pathname === "/service-status") && request.method === "GET") {
       const [articles, searchIndex, sources, runs] = await Promise.all([
         env.DB.prepare("SELECT COUNT(*) AS count FROM articles").first<{ count: number }>(),
         env.DB.prepare("SELECT COUNT(*) AS count FROM articles_fts").first<{ count: number }>(),
