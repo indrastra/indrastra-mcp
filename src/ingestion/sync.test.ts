@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseAtomFeed } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
-import { validateRegistryEndpoint } from "./sync";
+import { getRegistryCheckpoint, setRegistryCheckpoint, validateRegistryEndpoint } from "./sync";
 
 describe("Atom parser", () => {
   it("normalizes entry metadata and next-page link", () => {
@@ -75,5 +75,40 @@ describe("registry endpoint security", () => {
 
   it("rejects malformed URLs", () => {
     expect(() => validateRegistryEndpoint("not-a-url")).toThrow();
+  });
+});
+
+describe("source-isolated Atom checkpoints", () => {
+  it("reads a checkpoint using both source type and source ID", async () => {
+    const calls: unknown[][] = [];
+    const db = {
+      prepare: (sql: string) => ({
+        bind: (...args: unknown[]) => ({
+          first: async () => {
+            calls.push([sql, ...args]);
+            return { checkpoint: "page-token" };
+          },
+        }),
+      }),
+    } as never;
+    await expect(getRegistryCheckpoint({ DB: db } as never, "atom", "feed-one")).resolves.toBe("page-token");
+    expect(calls[0][1]).toBe("atom");
+    expect(calls[0][2]).toBe("feed-one");
+  });
+
+  it("writes checkpoints independently for each source ID", async () => {
+    const calls: unknown[][] = [];
+    const db = {
+      prepare: (sql: string) => ({
+        bind: (...args: unknown[]) => ({
+          run: async () => { calls.push([sql, ...args]); },
+        }),
+      }),
+    } as never;
+    await setRegistryCheckpoint({ DB: db } as never, "atom", "feed-one", "cursor-one");
+    await setRegistryCheckpoint({ DB: db } as never, "atom", "feed-two", "cursor-two");
+    expect(calls).toHaveLength(2);
+    expect(calls[0].slice(1, 4)).toEqual(["atom", "feed-one", "cursor-one"]);
+    expect(calls[1].slice(1, 4)).toEqual(["atom", "feed-two", "cursor-two"]);
   });
 });
