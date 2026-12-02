@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildLandingPage } from "./landing";
 
 describe("public landing page", () => {
-  it("renders source coverage, harvest cadence, support, docs, limitations and health links", () => {
+  it("renders the official logo, brand palette, source coverage, support, docs, limitations and health links", () => {
     const html = buildLandingPage("staging", [{
       source_id: "blog",
       name: "IndraStra <Blog>",
@@ -25,6 +25,9 @@ describe("public landing page", () => {
     expect(html).toContain("Every 6 hours");
     expect(html).toContain("Not currently harvested");
     expect(html).toContain("Source coverage and refresh schedule");
+    expect(html).toContain("#0D67D0");
+    expect(html).toContain("#EFEFEF");
+    expect(html).toContain("indrastra-mcp-logo.png");
     expect(html).toContain("Limitations");
     expect(html).toContain("support@indrastra.com");
     expect(html).toContain("/health");

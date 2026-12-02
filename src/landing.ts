@@ -32,6 +32,7 @@ export function buildLandingPage(stage: string, sources: LandingSource[]): strin
       <td>${escapeHtml(source.last_success_at ?? "No successful harvest recorded")}</td>
     </tr>`).join("");
   const safeStage = escapeHtml(stage || "development");
+  const logoUrl = "https://raw.githubusercontent.com/indrastra/indrastra-mcp/feature/multi-source-registry/public/indrastra-mcp-logo.png";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -39,16 +40,18 @@ export function buildLandingPage(stage: string, sources: LandingSource[]): strin
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IndraStra MCP — Knowledge Retrieval Service</title>
 <meta name="description" content="IndraStra MCP provides read-only, source-traceable access to IndraStra publications and knowledge resources for compatible AI clients.">
+<meta name="theme-color" content="#EFEFEF">
 <style>
-:root{color-scheme:light;--ink:#172033;--muted:#5d687a;--blue:#0052D0;--line:#dbe3ed;--bg:#efefef;--card:#fff}
+:root{color-scheme:light;--ink:#172033;--muted:#5d687a;--blue:#0D67D0;--line:#d7dfe9;--bg:#EFEFEF;--card:#fff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
-header{background:#102b4c;color:white;padding:54px 22px}header .wrap,main{max-width:1080px;margin:0 auto}header p{color:#dbe9f9;max-width:750px}h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.1;margin:0 0 16px}h2{margin:0 0 12px;font-size:1.45rem}main{padding:24px 20px 64px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}.card,section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin:18px 0}.card h2{font-size:1.1rem}.tag{display:inline-block;background:#e7eefb;color:#0052D0;border-radius:99px;padding:3px 10px;font-size:.85rem;font-weight:600}.btn{display:inline-block;background:var(--blue);color:white;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;margin:6px 8px 0 0}.btn.secondary{background:#e9eef5;color:#20344f}table{border-collapse:collapse;width:100%;font-size:.94rem}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f2f6fb}code{background:#edf2f7;padding:2px 5px;border-radius:4px}footer{border-top:1px solid var(--line);padding-top:20px;color:var(--muted)}.muted{color:var(--muted)}@media(max-width:760px){.table-wrap{overflow-x:auto}header{padding:38px 18px}main{padding:18px 14px 48px}section{padding:17px}}
+header .wrap,main{max-width:1080px;margin:0 auto}header{background:var(--bg);color:var(--ink);padding:46px 22px 34px;border-bottom:1px solid var(--line)}header p{color:#465366;max-width:750px;margin:18px 0 16px}.brand-logo{display:block;width:min(100%,520px);height:auto;object-fit:contain;object-position:left center;margin:0 0 22px}h1{font-size:clamp(1.65rem,4vw,2.25rem);line-height:1.15;margin:0 0 12px;color:var(--ink)}h2{margin:0 0 12px;font-size:1.45rem}main{padding:24px 20px 64px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}.card,section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin:18px 0}.card h2{font-size:1.1rem}.tag{display:inline-block;background:#e5effd;color:var(--blue);border-radius:99px;padding:3px 10px;font-size:.85rem;font-weight:650}.btn{display:inline-block;background:var(--blue);color:white;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;margin:6px 8px 0 0}.btn.secondary{background:#e2e9f2;color:#20344f}table{border-collapse:collapse;width:100%;font-size:.94rem}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f2f6fb}code{background:#edf2f7;padding:2px 5px;border-radius:4px}footer{border-top:1px solid var(--line);padding-top:20px;color:var(--muted)}.muted{color:var(--muted)}a{color:var(--blue)}@media(max-width:760px){.table-wrap{overflow-x:auto}header{padding:32px 18px 26px}.brand-logo{width:min(100%,420px);margin-bottom:18px}main{padding:18px 14px 48px}section{padding:17px}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
+<img class="brand-logo" src="${logoUrl}" alt="IndraStra MCP®" width="520" height="62">
 <span class="tag">Stage: ${safeStage}</span>
-<h1>IndraStra MCP</h1>
+<h1>Knowledge Retrieval Service</h1>
 <p>Read-only, source-traceable access to IndraStra publications and knowledge resources through the Model Context Protocol (MCP), designed for compatible AI clients and research workflows.</p>
 <a class="btn" href="/mcp">MCP endpoint</a>
 <a class="btn secondary" href="https://github.com/indrastra/indrastra-mcp">GitHub repository</a>
