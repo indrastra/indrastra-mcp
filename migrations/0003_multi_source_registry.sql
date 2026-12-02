@@ -29,7 +29,7 @@ INSERT INTO sources (source_id, name, source_type, endpoint_url, enabled, priori
 VALUES
   ('indrastra-blog', 'IndraStra Global', 'atom', 'https://www.indrastra.com/feeds/posts/default?alt=atom', 1, 10, 6, 'article'),
   ('indrastra-oai', 'IndraStra OAI-PMH', 'oai-pmh', 'https://oai.indrastra.com/', 1, 20, 6, 'article'),
-  ('wiki-indrastra', 'Wiki@IndraStra', 'atom', 'https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=50&urlversion=1', 0, 30, 6, 'wiki-page');
+  ('wiki-indrastra', 'Wiki@IndraStra', 'atom', 'https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=20&urlversion=1', 0, 30, 6, 'wiki-page');
 
 ALTER TABLE articles RENAME TO articles_legacy;
 CREATE TABLE articles (
