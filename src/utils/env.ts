@@ -19,6 +19,7 @@ export interface Env {
   INSTITUTIONAL_DAILY_QUOTA?: string;
   PARTNER_DAILY_QUOTA?: string;
   ZEPTOMAIL_API_KEY?: string;
+  ZEPTOMAIL_API_URL?: string;
   ZEPTOMAIL_FROM_EMAIL?: string;
   ZEPTOMAIL_FROM_NAME?: string;
   MCP_COMMUNITY_RATE_LIMITER?: RateLimitBinding;
