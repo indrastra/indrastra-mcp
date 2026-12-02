@@ -4,6 +4,8 @@ import type { Env } from "./utils/env";
 import { registerTools } from "./mcp/tools";
 import { harvestRegisteredSources } from "./ingestion/dispatch";
 import { buildLandingPage, type LandingSource } from "./landing";
+import { authenticateApiToken, recordApiTokenUsage } from "./portal/auth";
+import { cleanupPortalData, handlePortalRequest } from "./portal/routes";
 
 function createServer(env: Env): McpServer {
   const server = new McpServer({
@@ -22,6 +24,9 @@ function unauthorized(): Response {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+
+    const portalResponse = await handlePortalRequest(request, env);
+    if (portalResponse) return portalResponse;
 
     if (url.pathname === "/health" && request.method === "GET") {
       return Response.json({
@@ -99,6 +104,34 @@ export default {
       }, { status: 202 });
     }
 
+    if (url.pathname === "/mcp") {
+      const hasAuthorization = request.headers.has("Authorization");
+      const apiToken = hasAuthorization ? await authenticateApiToken(request, env) : null;
+      if (hasAuthorization && !apiToken) return unauthorized();
+      if (env.MCP_AUTH_REQUIRED === "true" && !apiToken) return unauthorized();
+
+      if (apiToken) {
+        const limiter = apiToken.tier === "institutional"
+          ? env.MCP_INSTITUTIONAL_RATE_LIMITER
+          : apiToken.tier === "partner"
+            ? env.MCP_PARTNER_RATE_LIMITER
+            : env.MCP_COMMUNITY_RATE_LIMITER;
+        if (!limiter) {
+          return Response.json({ error: "Rate limiting is not configured." }, { status: 503 });
+        }
+        const rate = await limiter.limit({ key: apiToken.id });
+        if (!rate.success) {
+          return Response.json(
+            { error: "API token rate limit exceeded. Retry after the current window." },
+            { status: 429, headers: { "Retry-After": "60" } },
+          );
+        }
+        ctx.waitUntil(recordApiTokenUsage(env, apiToken.id).catch((error) => {
+          console.error(JSON.stringify({ event: "api_token_usage_record_failed", error: String(error) }));
+        }));
+      }
+    }
+
     const handler = createMcpHandler(() => createServer(env), {
       route: "/mcp",
       legacy: "stateless",
@@ -132,6 +165,13 @@ export default {
     ctx.waitUntil((async () => {
       const startedAt = new Date().toISOString();
       console.log(JSON.stringify({ event: "scheduled_harvest_started", scheduledTime: controller.scheduledTime, cron: controller.cron }));
+
+      try {
+        await cleanupPortalData(env);
+        console.log(JSON.stringify({ event: "portal_data_cleanup_completed", completedAt: new Date().toISOString() }));
+      } catch (error) {
+        console.error(JSON.stringify({ event: "portal_data_cleanup_failed", error: String(error) }));
+      }
 
       const results = await harvestRegisteredSources(env);
 
