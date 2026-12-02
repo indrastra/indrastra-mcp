@@ -60,6 +60,18 @@ describe("ZeptoMail integration", () => {
       .rejects.toBeInstanceOf(PortalEmailNotConfiguredError);
   });
 
+  it("does not follow redirects from the configured email provider", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, {
+      status: 302,
+      headers: { location: "https://attacker.example/collect" },
+    }));
+    await expect(sendPortalEmail({
+      ZEPTOMAIL_API_KEY: "test-api-key",
+    } as Env, "person@example.org", "Verify", "", ""))
+      .rejects.toBeInstanceOf(PortalEmailDeliveryError);
+    expect(fetchMock.mock.calls[0][1]?.redirect).toBe("manual");
+  });
+
   it("reports provider failures without exposing the provider response body", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("sensitive provider response", { status: 401 }));
     await expect(sendPortalEmail(
