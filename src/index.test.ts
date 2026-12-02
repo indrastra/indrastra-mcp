@@ -263,7 +263,7 @@ describe("MCP HTTP transport acceptance", () => {
 
 
   it("renders the public operational status page", async () => {
-    const response = await worker.fetch(new Request("https://mcp.test/status"), makeEnv(), ctx);
+    const response = await worker.fetch(new Request("https://mcp.test/service-status"), makeEnv(), ctx);
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain("Service status");
