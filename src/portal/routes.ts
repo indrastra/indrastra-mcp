@@ -299,19 +299,26 @@ async function handleLoginContinue(request: Request, env: Env): Promise<Response
 async function handleDashboard(request: Request, env: Env): Promise<Response> {
   const account = await getPortalAccount(request, env);
   if (!account) return redirect("/login");
-  const result = await env.DB.prepare(
-    `SELECT t.id, t.name, t.token_prefix, t.status, t.created_at, t.last_used_at,
-            COALESCE(SUM(CASE WHEN u.usage_date = date('now') THEN u.request_count ELSE 0 END), 0) AS requests_today,
-            COALESCE(SUM(CASE WHEN u.usage_date >= date('now', '-30 days') THEN u.request_count ELSE 0 END), 0) AS requests_30d
-     FROM api_tokens t
-     LEFT JOIN api_token_usage u ON u.token_id = t.id
-     WHERE t.account_id = ?
-     GROUP BY t.id
-     ORDER BY t.created_at DESC`,
-  ).bind(account.id).all<PortalTokenRow>();
-  return htmlResponse(dashboardPage(env, account, result.results));
+  const [result, daily] = await Promise.all([
+    env.DB.prepare(
+      "SELECT t.id, t.name, t.token_prefix, t.status, t.created_at, t.last_used_at, " +
+      "COALESCE(SUM(CASE WHEN u.usage_date = date('now') THEN u.request_count ELSE 0 END), 0) AS requests_today, " +
+      "COALESCE(SUM(CASE WHEN u.usage_date >= date('now', '-30 days') THEN u.request_count ELSE 0 END), 0) AS requests_30d " +
+      "FROM api_tokens t LEFT JOIN api_token_usage u ON u.token_id = t.id " +
+      "WHERE t.account_id = ? GROUP BY t.id ORDER BY t.created_at DESC",
+    ).bind(account.id).all<PortalTokenRow>(),
+    env.DB.prepare("SELECT request_count FROM account_daily_usage WHERE account_id = ? AND usage_date = date('now') LIMIT 1")
+      .bind(account.id).first<{ request_count: number }>(),
+  ]);
+  const configuredQuota = account.tier === "institutional"
+    ? env.INSTITUTIONAL_DAILY_QUOTA
+    : account.tier === "partner"
+      ? env.PARTNER_DAILY_QUOTA
+      : env.COMMUNITY_DAILY_QUOTA;
+  const defaults = { community: 10_000, institutional: 100_000, partner: 500_000 };
+  const dailyQuota = Math.max(1, Math.floor(Number(configuredQuota) || defaults[account.tier]));
+  return htmlResponse(dashboardPage(env, account, result.results, daily?.request_count ?? 0, dailyQuota));
 }
-
 
 async function handleAccountExport(request: Request, env: Env): Promise<Response> {
   const account = await getPortalAccount(request, env);
@@ -456,6 +463,7 @@ export async function cleanupPortalData(env: Env): Promise<void> {
     env.DB.prepare("DELETE FROM email_action_tokens WHERE expires_at < ? OR consumed_at < ?").bind(now, old),
     env.DB.prepare("DELETE FROM account_sessions WHERE expires_at < ? OR revoked_at < ?").bind(now, old),
     env.DB.prepare("DELETE FROM api_token_usage WHERE usage_date < date('now', '-13 months')"),
+    env.DB.prepare("DELETE FROM account_daily_usage WHERE usage_date < date('now', '-13 months')"),
     env.DB.prepare("DELETE FROM account_events WHERE created_at < ?").bind(auditCutoff),
   ]);
 }
