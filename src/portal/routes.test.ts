@@ -146,6 +146,47 @@ describe("portal routes", () => {
   });
 
 
+  it("enforces the five-active-token cap with one atomic insert", async () => {
+    const account = {
+      id: "account-1",
+      email: "researcher@example.org",
+      full_name: "Researcher",
+      organization: null,
+      status: "active",
+      tier: "community",
+    };
+    const statements: string[] = [];
+    const DB = {
+      prepare: (sql: string) => {
+        statements.push(sql);
+        return {
+          bind: () => ({
+            first: async () => sql.includes("FROM account_sessions") ? account : null,
+            run: async () => ({
+              success: true,
+              meta: { changes: sql.includes("INSERT INTO api_tokens") ? 0 : 1 },
+            }),
+          }),
+        };
+      },
+    } as unknown as D1Database;
+    const response = await handlePortalRequest(
+      new Request("https://mcp.example.test/api/tokens", {
+        method: "POST",
+        headers: {
+          Origin: "https://mcp.example.test",
+          Cookie: "__Host-indrastra_mcp_session=valid-session",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: "name=Acceptance",
+      }),
+      testEnv({ DB }),
+    );
+    expect(response?.status).toBe(409);
+    const tokenInsert = statements.find((sql) => sql.includes("INSERT INTO api_tokens"));
+    expect(tokenInsert).toContain("WHERE (SELECT COUNT(*) FROM api_tokens");
+  });
+
   it("exports account data without token hashes or session credentials", async () => {
     const account = {
       id: "account-1",
