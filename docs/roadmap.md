@@ -128,33 +128,39 @@ See [multi-source registry design](multi-source.md).
 
 ## Phase 7 — Registration, authentication, and API-token portal
 
-**Planned portal:** `mcp.indrastra.com` (subject to final routing and deployment configuration).
+**Planned portal:** `mcp.indrastra.com`. Portal routes and the public status page are implemented on the development branch; staging deployment and email delivery validation remain open.
 
-- [ ] Design and implement registration form: full name, company email, organization (optional), access purpose, and terms/privacy acceptance.
-- [ ] Require email verification before account activation and token issuance.
-- [ ] Implement secure authentication and account/session management.
-- [ ] Issue API tokens only after email verification; display newly issued token only once.
-- [ ] Store token hashes (never plaintext token values) server-side.
-- [ ] Implement token revocation and regeneration.
-- [ ] Provide a user dashboard for token status, usage, and basic account controls.
-- [ ] Establish initial tiers, quotas, rate limits, and review rules for institutional/partner access.
-- [ ] Add registration, verification, token issuance/revocation, and abuse/security audit events with defined retention.
-- [ ] Add security review, tests, abuse controls, and staging acceptance before launch.
+- [x] Registration form with full name, work email, optional organization, access purpose, and Terms/Privacy acceptance.
+- [x] Require email verification before account activation and API-token issuance.
+- [x] Implement passwordless email sign-in and secure browser session management.
+- [x] Issue API tokens only to active verified accounts; display each new token only once.
+- [x] Store only SHA-256 API-token hashes; never persist plaintext token values.
+- [x] Implement token revocation and replacement-token creation, with a maximum of five active tokens per account.
+- [x] Provide a dashboard for account details, token status, per-token usage, account-wide daily usage, and sign-out.
+- [x] Implement account-data export without exposing hashes or session credentials.
+- [x] Establish initial tiers and configurable limits: Community 120/min and 10,000/day; Institutional 600/min and 100,000/day; Partner 1,200/min and 500,000/day.
+- [x] Enforce per-token minute limits and account-wide daily quotas; multiple API tokens do not multiply the daily allowance.
+- [x] Add registration, verification, login, token issuance/revocation, and security audit events with 365-day retention.
+- [x] Add scheduled cleanup for expired email tokens, sessions, usage counters, and old audit events.
+- [x] Add a public operational status page at `/status`.
+- [ ] Complete an independent security review, abuse testing, and staging acceptance after the latest portal deployment.
+- [ ] Define administrative workflow for Institutional and Partner tier approval and changes.
+- [ ] Confirm final production quota policy before release.
 
 ### Transactional email integration — ZeptoMail (Zoho CPaaS)
 
-**Initiation trigger:** Start ZeptoMail configuration when Phase 7 registration/authentication/API-token portal development enters active implementation. Do not set up credentials prematurely.
+**Initiation trigger reached:** Registration/authentication/API-token portal development has entered active implementation. Code integration and email templates are in place; the account-side Agent and secret configuration are now required.
 
-- [ ] Create a dedicated ZeptoMail Agent for IndraStra MCP.
+- [ ] Create a dedicated ZeptoMail Agent named **IndraStra MCP**.
 - [ ] Confirm sender-domain authentication and required SPF/DKIM configuration.
-- [ ] Select and verify transactional sender identity (proposed: `mcp@indrastra.com`).
-- [ ] Generate ZeptoMail API credentials.
-- [ ] Store API credentials as Cloudflare Worker secrets (never commit credentials).
-- [ ] Integrate ZeptoMail API into the Worker.
-- [ ] Create and test templates for email verification, registration confirmation, token issuance, token regeneration/revocation, quota alerts, and security notifications.
-- [ ] Test delivery, error handling, retries, and operational logs.
+- [ ] Verify transactional sender identity `mcp@indrastra.com`.
+- [ ] Generate the Agent-specific Send Mail API token.
+- [ ] Store the token as the Cloudflare Worker secret `ZEPTOMAIL_API_KEY` for staging; configure production only before release.
+- [x] Integrate the Zoho CPaaS email API into the Worker.
+- [x] Create templates for verification, sign-in, token creation/revocation, quota notices, and security notifications.
+- [ ] Test actual delivery, provider error handling, retry behavior, and operational logs on staging.
 
-A project milestone watch is configured to notify the project owner when registration portal development is first confirmed to have begun. The notification should include evidence and indicate that ZeptoMail setup can be initiated.
+See [registration portal architecture and setup](registration-portal.md).
 
 ## Later enhancements
 
