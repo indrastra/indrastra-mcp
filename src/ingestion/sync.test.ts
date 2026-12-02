@@ -185,6 +185,7 @@ describe("content-hash upsert idempotency", () => {
             };
           },
         };
+        return statement();
       },
       async batch(statements: Array<{ values: unknown[] }>) {
         for (const statement of statements) {
