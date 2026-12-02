@@ -24,6 +24,7 @@
   "env": {
     "staging": {
       "name": "indrastra-mcp-staging",
+      // Temporary five-minute Cron for the first successful Wiki harvest check.
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -50,7 +51,7 @@
       ],
       "triggers": {
         "crons": [
-          "0 * * * *"
+          "*/5 * * * *"
         ]
       }
     },
