@@ -56,7 +56,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 
 - [x] Configure isolated Cloudflare Worker and D1 staging resources.
 - [x] Configure staging secrets through Cloudflare.
-- [x] Configure an hourly staging Cron dispatcher that honors each source's six-hour registry interval; production remains undeployed.
+- [x] Configure a six-hour staging Cron dispatcher that honors each source's six-hour registry interval; production remains undeployed.
 - [x] Deploy staging Worker and verify root endpoint.
 - [x] Complete first manual staging harvest.
 - [x] Verify initial article records and FTS index counts.
