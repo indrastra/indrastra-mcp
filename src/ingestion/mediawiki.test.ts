@@ -89,6 +89,20 @@ describe("MediaWiki page enrichment", () => {
     expect(requestUrl.searchParams.get("titles")).toBe("Unsafe|title");
   });
 
+  it("rejects MediaWiki API redirects without following them", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, {
+      status: 302,
+      headers: { location: "https://attacker.example/redirect" },
+    }));
+
+    await expect(enrichWikiPages([wikiArticle("Redirected page")]))
+      .rejects.toThrow("MediaWiki API redirects are not allowed.");
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("wiki.indrastra.com/api.php"),
+      expect.objectContaining({ redirect: "manual" }),
+    );
+  });
+
   it("returns unchanged non-wiki records without network access", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch");
     const article = { ...wikiArticle("Article"), content_type: "article" };
