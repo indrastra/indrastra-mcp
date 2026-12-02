@@ -2,16 +2,50 @@ import { describe, expect, it } from "vitest";
 import worker from "./index";
 import type { Env } from "./utils/env";
 
+const articleRow = {
+  id: "test-article-id",
+  title: "IndraStra MCP acceptance article",
+  author: "Test Author",
+  publication_date: "2026-12-02T00:00:00Z",
+  updated_date: "2026-12-02T00:00:00Z",
+  abstract: "A fixture used to validate MCP retrieval.",
+  content: "<p>Full fixture content.</p>",
+  url: "https://www.indrastra.com/2026/12/acceptance-article.html",
+  categories_json: '["Testing"]',
+  source: "atom",
+  source_id: "indrastra-blog",
+  content_type: "article",
+};
+
 function makeEnv(): Env {
+  const sources = [{
+    source_id: "indrastra-blog",
+    name: "IndraStra Global",
+    source_type: "atom",
+    content_type: "article",
+    enabled: 1,
+  }];
   const db = {
-    prepare: () => ({
-      first: async () => ({ count: 0 }),
-      all: async () => ({ results: [] }),
-      bind: () => ({
-        first: async () => null,
-        all: async () => ({ results: [] }),
-      }),
-    }),
+    prepare: (sql: string) => {
+      const statement = (values: unknown[] = []) => ({
+        async first() {
+          if (sql.includes("COUNT(*) AS count FROM articles")) return { count: 1 };
+          if (sql.includes("SELECT * FROM articles WHERE url")) return articleRow;
+          if (sql.includes("SELECT * FROM articles WHERE id")) return articleRow;
+          return null;
+        },
+        async all() {
+          if (sql.includes("FROM sources")) return { results: sources };
+          if (sql.includes("FROM articles_fts")) return { results: [articleRow] };
+          if (sql.includes("FROM articles") && sql.includes("ORDER BY COALESCE")) return { results: [articleRow] };
+          if (sql.includes("FROM harvest_runs")) return { results: [] };
+          if (sql.includes("FROM harvest_state")) return { results: [] };
+          return { results: [] };
+        },
+        bind: (...nextValues: unknown[]) => statement(nextValues),
+      });
+      return statement();
+    },
   } as unknown as D1Database;
   return { DB: db, MCP_SERVER_NAME: "IndraStra MCP Test", MCP_SERVER_VERSION: "0.1.0", DEPLOYMENT_STAGE: "test" };
 }
@@ -36,6 +70,87 @@ async function postRpc(method: string, id: number, params: Record<string, unknow
   try { payload = JSON.parse(payloadText) as Record<string, unknown>; } catch { /* asserted below */ }
   return { response, payload, raw };
 }
+
+
+describe("MCP tool acceptance", () => {
+  it("advertises all five read-only retrieval and status tools", async () => {
+    const { response, payload } = await postRpc("tools/list", 10);
+    expect(response.status).toBe(200);
+    const result = payload?.result as { tools?: Array<{ name: string }> };
+    expect(result.tools?.map((tool) => tool.name).sort()).toEqual([
+      "get_article",
+      "get_harvest_status",
+      "get_latest_articles",
+      "search_indrastra",
+      "server_status",
+    ]);
+  });
+
+  it("executes server_status and reports the indexed catalogue", async () => {
+    const { response, payload } = await postRpc("tools/call", 11, {
+      name: "server_status",
+      arguments: {},
+    });
+    expect(response.status).toBe(200);
+    const result = payload?.result as { content?: Array<{ text?: string }> };
+    expect(JSON.parse(result.content?.[0]?.text ?? "{}")).toMatchObject({
+      status: "available",
+      index_ready: true,
+      indexed_article_count: 1,
+    });
+  });
+
+  it("executes search_indrastra with source-aware filters", async () => {
+    const { response, payload } = await postRpc("tools/call", 12, {
+      name: "search_indrastra",
+      arguments: { query: "acceptance article", source_id: "indrastra-blog", limit: 5 },
+    });
+    expect(response.status).toBe(200);
+    const result = payload?.result as { content?: Array<{ text?: string }> };
+    expect(JSON.parse(result.content?.[0]?.text ?? "{}")).toMatchObject({
+      result_count: 1,
+      results: [{ title: articleRow.title, source_id: "indrastra-blog" }],
+    });
+  });
+
+  it("executes get_latest_articles with content-type filtering", async () => {
+    const { response, payload } = await postRpc("tools/call", 13, {
+      name: "get_latest_articles",
+      arguments: { limit: 5, source_id: "indrastra-blog", content_type: "article" },
+    });
+    expect(response.status).toBe(200);
+    const result = payload?.result as { content?: Array<{ text?: string }> };
+    expect(JSON.parse(result.content?.[0]?.text ?? "{}")).toMatchObject({
+      result_count: 1,
+      results: [{ title: articleRow.title, content_type: "article" }],
+    });
+  });
+
+  it("executes get_article and returns the complete stored content", async () => {
+    const { response, payload } = await postRpc("tools/call", 14, {
+      name: "get_article",
+      arguments: { url: articleRow.url },
+    });
+    expect(response.status).toBe(200);
+    const result = payload?.result as { content?: Array<{ text?: string }> };
+    expect(JSON.parse(result.content?.[0]?.text ?? "{}")).toMatchObject({
+      found: true,
+      article: { id: articleRow.id, content: articleRow.content },
+    });
+  });
+
+  it("executes get_harvest_status without exposing secrets", async () => {
+    const { response, payload } = await postRpc("tools/call", 15, {
+      name: "get_harvest_status",
+      arguments: { limit: 5 },
+    });
+    expect(response.status).toBe(200);
+    const result = payload?.result as { content?: Array<{ text?: string }> };
+    const status = JSON.parse(result.content?.[0]?.text ?? "{}");
+    expect(status).toMatchObject({ recent_runs: [], source_state: [] });
+    expect(JSON.stringify(status)).not.toMatch(/token|secret|password/i);
+  });
+});
 
 describe("MCP HTTP transport acceptance", () => {
   it("accepts protocol initialization over the deployed /mcp route", async () => {
