@@ -49,42 +49,41 @@ describe("portal authentication", () => {
     expect(queryHash).not.toBe(raw);
   });
 
-  it("atomically records daily usage and last-used timestamps", async () => {
+  it("atomically records account-wide daily usage and per-token usage", async () => {
     const prepared: Array<{ sql: string; values: unknown[] }> = [];
+    const batch = vi.fn().mockResolvedValue([]);
     const DB = {
       prepare: (sql: string) => ({
         bind: (...values: unknown[]) => {
           prepared.push({ sql, values });
-          return {
-            first: async () => ({ request_count: 1 }),
-            run: async () => ({ success: true, meta: { changes: 1 } }),
-          };
+          return { first: async () => ({ request_count: 1 }) };
         },
       }),
+      batch,
     };
-    await expect(recordApiTokenUsage({ DB } as unknown as Env, "token-1", 10_000)).resolves.toBe(true);
-    expect(prepared).toHaveLength(2);
-    expect(prepared[0].sql).toContain("ON CONFLICT(token_id, usage_date) DO UPDATE");
+    await expect(recordApiTokenUsage({ DB } as unknown as Env, "token-1", "account-1", 10_000)).resolves.toBe(true);
+    expect(prepared).toHaveLength(1);
+    expect(prepared[0].sql).toContain("INSERT INTO account_daily_usage");
     expect(prepared[0].sql).toContain("RETURNING request_count");
-    expect(prepared[0].values).toEqual(["token-1", expect.any(String), expect.any(String), 10_000]);
-    expect(prepared[1].sql).toContain("UPDATE api_tokens SET last_used_at");
-    expect(prepared[1].values[1]).toBe("token-1");
+    expect(prepared[0].values).toEqual(["account-1", expect.any(String), expect.any(String), 10_000]);
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(batch.mock.calls[0][0]).toHaveLength(2);
   });
 
-  it("does not update last-used time after the daily quota is exhausted", async () => {
+  it("does not increment token usage when the account daily quota is exhausted", async () => {
     const prepared: string[] = [];
+    const batch = vi.fn();
     const DB = {
       prepare: (sql: string) => ({
         bind: () => {
           prepared.push(sql);
-          return {
-            first: async () => null,
-            run: async () => ({ success: true, meta: { changes: 1 } }),
-          };
+          return { first: async () => null };
         },
       }),
+      batch,
     };
-    await expect(recordApiTokenUsage({ DB } as unknown as Env, "token-1", 1)).resolves.toBe(false);
+    await expect(recordApiTokenUsage({ DB } as unknown as Env, "token-1", "account-1", 1)).resolves.toBe(false);
     expect(prepared).toHaveLength(1);
+    expect(batch).not.toHaveBeenCalled();
   });
 });
