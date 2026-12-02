@@ -305,7 +305,7 @@ export async function fetchRegistryResponse(urlValue: string, init: RequestInit)
   return response;
 }
 
-async function fetchRegistryFeed(urlValue: string): Promise<string> {
+export async function fetchRegistryFeed(urlValue: string): Promise<string> {
   let requestUrl = validateRegistryEndpoint(urlValue);
   // Blogger's default feed can exceed the Worker response budget. Ask for a
   // bounded page up front, and shrink it further if a publisher returns a large page.
@@ -425,7 +425,7 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
 
 const MAX_REGISTRY_OAI_PAGES = 100;
 
-async function fetchRegistryOai(endpointUrl: string): Promise<string> {
+export async function fetchRegistryOai(endpointUrl: string): Promise<string> {
   const response = await fetchRegistryResponse(endpointUrl, {
     headers: { Accept: "application/xml, text/xml;q=0.9" },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
