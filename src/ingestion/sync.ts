@@ -284,6 +284,7 @@ export async function harvestOaiPmh(env: Env): Promise<{ seen: number; added: nu
 }
 
 const MAX_REGISTRY_FEED_BYTES = 1_000_000;
+const MAX_REGISTRY_OAI_BYTES = 8_000_000;
 const MAX_REGISTRY_FEED_PAGES = 8;
 const REGISTRY_ALLOWED_HOSTS = new Set(["www.indrastra.com", "indrastra.com", "wiki.indrastra.com", "oai.indrastra.com"]);
 
@@ -305,37 +306,58 @@ export async function fetchRegistryResponse(urlValue: string, init: RequestInit)
 }
 
 async function fetchRegistryFeed(urlValue: string): Promise<string> {
-  const response = await fetchRegistryResponse(urlValue, {
-    headers: { Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9" },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`Registry feed HTTP ${response.status}`);
-  const contentType = response.headers.get("content-type") ?? "";
-  if (!/(xml|rss|atom)/i.test(contentType)) throw new Error("Registry endpoint returned an unexpected content type.");
-  const declaredSize = Number(response.headers.get("content-length") ?? "0");
-  if (declaredSize > MAX_REGISTRY_FEED_BYTES) throw new Error("Registry feed exceeds the 1 MB response limit.");
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error("Registry feed response has no readable body.");
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_REGISTRY_FEED_BYTES) {
-        await reader.cancel();
-        throw new Error("Registry feed exceeds the 1 MB response limit.");
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
+  let requestUrl = validateRegistryEndpoint(urlValue);
+  // Blogger's default feed can exceed the Worker response budget. Ask for a
+  // bounded page up front, and shrink it further if a publisher returns a large page.
+  if (requestUrl.hostname === "www.indrastra.com" || requestUrl.hostname === "indrastra.com" || requestUrl.hostname === "www.blogger.com" || requestUrl.hostname === "blogger.com") {
+    if (!requestUrl.searchParams.has("max-results")) requestUrl.searchParams.set("max-results", "10");
   }
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
-  return new TextDecoder().decode(merged);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const response = await fetchRegistryResponse(requestUrl.toString(), {
+      headers: { Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9" },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new Error(`Registry feed HTTP ${response.status}`);
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!/(xml|rss|atom)/i.test(contentType)) throw new Error("Registry endpoint returned an unexpected content type.");
+    const declaredSize = Number(response.headers.get("content-length") ?? "0");
+    if (declaredSize > MAX_REGISTRY_FEED_BYTES) {
+      await response.body?.cancel();
+    } else {
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("Registry feed response has no readable body.");
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      let oversized = false;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > MAX_REGISTRY_FEED_BYTES) {
+            oversized = true;
+            await reader.cancel();
+            break;
+          }
+          chunks.push(value);
+        }
+      } finally { reader.releaseLock(); }
+      if (!oversized) {
+        const merged = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+        return new TextDecoder().decode(merged);
+      }
+    }
+    const pageSize = Number(requestUrl.searchParams.get("max-results") ?? requestUrl.searchParams.get("limit") ?? "10");
+    if (!Number.isFinite(pageSize) || pageSize <= 1 || attempt === 4) {
+      throw new Error("Registry feed remains larger than the 1 MB response budget at the minimum page size.");
+    }
+    const smallerPageSize = Math.max(1, Math.floor(pageSize / 2));
+    if (requestUrl.searchParams.has("max-results")) requestUrl.searchParams.set("max-results", String(smallerPageSize));
+    else requestUrl.searchParams.set("limit", String(smallerPageSize));
+  }
+  throw new Error("Registry feed could not be fetched within the response budget.");
 }
 
 export async function getRegistryCheckpoint(env: Env, sourceType: "atom" | "rss", sourceId: string): Promise<string | null> {
@@ -412,7 +434,7 @@ async function fetchRegistryOai(endpointUrl: string): Promise<string> {
   const contentType = response.headers.get("content-type") ?? "";
   if (!/(xml|oai)/i.test(contentType)) throw new Error("Registry OAI-PMH endpoint returned an unexpected content type.");
   const declaredSize = Number(response.headers.get("content-length") ?? "0");
-  if (declaredSize > MAX_REGISTRY_FEED_BYTES) throw new Error("Registry OAI-PMH response exceeds the 1 MB limit.");
+  if (declaredSize > MAX_REGISTRY_OAI_BYTES) throw new Error("Registry OAI-PMH response exceeds the 8 MB safety limit.");
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Registry OAI-PMH response has no readable body.");
   const chunks: Uint8Array[] = [];
@@ -422,7 +444,7 @@ async function fetchRegistryOai(endpointUrl: string): Promise<string> {
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > MAX_REGISTRY_FEED_BYTES) { await reader.cancel(); throw new Error("Registry OAI-PMH response exceeds the 1 MB limit."); }
+      if (total > MAX_REGISTRY_OAI_BYTES) { await reader.cancel(); throw new Error("Registry OAI-PMH response exceeds the 8 MB safety limit."); }
       chunks.push(value);
     }
   } finally { reader.releaseLock(); }
