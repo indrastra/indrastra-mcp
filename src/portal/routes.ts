@@ -327,7 +327,7 @@ async function handleAccountExport(request: Request, env: Env): Promise<Response
   const account = await getPortalAccount(request, env);
   if (!account) return redirect("/login");
 
-  const [details, tokens, usage, events] = await Promise.all([
+  const [details, tokens, usage, dailyUsage, events] = await Promise.all([
     env.DB.prepare(
       `SELECT id, email, full_name, organization, access_purpose, status, tier,
               terms_version, terms_accepted_at, created_at, updated_at, verified_at
@@ -343,6 +343,9 @@ async function handleAccountExport(request: Request, env: Env): Promise<Response
        WHERE t.account_id = ? ORDER BY u.usage_date DESC`,
     ).bind(account.id).all<Record<string, unknown>>(),
     env.DB.prepare(
+      "SELECT usage_date, request_count, last_request_at FROM account_daily_usage WHERE account_id = ? ORDER BY usage_date DESC",
+    ).bind(account.id).all<Record<string, unknown>>(),
+    env.DB.prepare(
       `SELECT event_type, metadata_json, created_at
        FROM account_events WHERE account_id = ? ORDER BY created_at DESC LIMIT 1000`,
     ).bind(account.id).all<Record<string, unknown>>(),
@@ -354,6 +357,7 @@ async function handleAccountExport(request: Request, env: Env): Promise<Response
     account: details,
     api_tokens: tokens.results,
     api_token_usage: usage.results,
+    account_daily_usage: dailyUsage.results,
     account_events: events.results,
     exclusions: [
       "Raw API token values are never stored and cannot be exported.",
