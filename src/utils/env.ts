@@ -15,6 +15,9 @@ export interface Env {
   TERMS_URL?: string;
   PRIVACY_URL?: string;
   PORTAL_TERMS_VERSION?: string;
+  COMMUNITY_DAILY_QUOTA?: string;
+  INSTITUTIONAL_DAILY_QUOTA?: string;
+  PARTNER_DAILY_QUOTA?: string;
   ZEPTOMAIL_API_KEY?: string;
   ZEPTOMAIL_FROM_EMAIL?: string;
   ZEPTOMAIL_FROM_NAME?: string;
