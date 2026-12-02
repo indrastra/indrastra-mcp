@@ -2,10 +2,6 @@ name: Deploy Staging
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/multi-source-registry]
-    paths:
-      - .github/workflows/deploy-staging.yml
 
 permissions:
   contents: read
@@ -110,8 +106,8 @@ jobs:
           PAGE="$(curl --fail-with-body --silent --show-error \
             "https://indrastra-mcp-staging.indrastra1.workers.dev/")"
           echo "${PAGE}" | grep -q "IndraStra"
-          echo "${PAGE}" | grep -q "indrastra-blog"
-          echo "${PAGE}" | grep -q "wiki-indrastra"
+          echo "${PAGE}" | grep -q "IndraStra Global"
+          echo "${PAGE}" | grep -q "Wiki@IndraStra"
 
       - name: Restore previous Cron if migration failed
         if: failure() && steps.migration.outcome == 'failure'
