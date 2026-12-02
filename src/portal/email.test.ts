@@ -4,7 +4,11 @@ import {
   PortalEmailDeliveryError,
   PortalEmailNotConfiguredError,
   loginEmail,
+  quotaAlertEmail,
+  securityNotificationEmail,
   sendPortalEmail,
+  tokenCreatedEmail,
+  tokenRevokedEmail,
   verificationEmail,
 } from "./email";
 
@@ -47,6 +51,18 @@ describe("ZeptoMail integration", () => {
       "",
       "",
     )).rejects.toBeInstanceOf(PortalEmailDeliveryError);
+  });
+
+  it("builds token, quota and security notification templates without exposing secrets", () => {
+    const created = tokenCreatedEmail("https://mcp.example.test", "Researcher", "Research", "is_live_abcd");
+    const revoked = tokenRevokedEmail("https://mcp.example.test", "Researcher", "Research", "is_live_abcd");
+    const quota = quotaAlertEmail("https://mcp.example.test", "Researcher", 8000, 10000);
+    const security = securityNotificationEmail("https://mcp.example.test", "Researcher", "A new sign-in was completed.");
+    expect(created.html).toContain("is_live_abcd…");
+    expect(created.html).not.toContain("api-key-value");
+    expect(revoked.text).toContain("was revoked");
+    expect(quota.text).toContain("8,000 of 10,000");
+    expect(security.html).toContain("account security notice");
   });
 
   it("builds verification and login messages with one-time links", () => {
