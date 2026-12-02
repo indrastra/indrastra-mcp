@@ -43,6 +43,7 @@ Current D1 state:
 - `articles`: 3,260 records.
 - `articles_fts`: 3,260 rows.
 - Blogger Atom: 3,250 records.
+- Blogger historical backfill remains in progress. The preserved checkpoint is `start-index=3251&max-results=50`; an earlier source observation reported approximately 5,216 posts. The six-hour schedule will continue bounded backfill batches after the response-size fix is verified.
 - Wiki@IndraStra: 10 records.
 - OAI-PMH: no additional records in the inspected 59-record ListRecords response.
 - Registry sources: three enabled entries (Blogger Atom, OAI-PMH and Wiki RecentChanges Atom).
