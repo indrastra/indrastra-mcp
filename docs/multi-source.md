@@ -53,6 +53,6 @@ Migration 0003 preserves article row IDs and existing harvested records, maps le
 - [x] Add tests for endpoint allowlisting/SSRF rejection, per-source checkpoint isolation, canonical URL priority selection, and recovery after a failed dispatch.
 - [x] Enforce registry priority in article upserts, including deterministic selection when multiple sources provide the same canonical URL in one batch.
 - [x] Apply registry-configured source intervals in the dispatcher; the Cron trigger checks due sources hourly.
-- [ ] Commit a generated npm lockfile and switch CI to `npm ci`; dependency audit currently reports zero vulnerabilities.
+- [ ] Commit the generated npm lockfile and switch CI to `npm ci`; dependency audit currently reports zero vulnerabilities.
 - [ ] Deploy to staging and verify; production remains gated.
 
