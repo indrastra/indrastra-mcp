@@ -84,6 +84,7 @@ assert state["source_id"] == "indrastra-blog" and state["checkpoint"] == "start-
 
 # Registration portal migration is additive and introduces only account/security tables.
 DB.executescript((ROOT / "migrations" / "0004_registration_portal.sql").read_text())
+DB.executescript((ROOT / "migrations" / "0005_account_daily_quotas.sql").read_text())
 portal_tables = {
     row[0] for row in DB.execute(
         "SELECT name FROM sqlite_master WHERE type='table'"
@@ -91,7 +92,7 @@ portal_tables = {
 }
 assert {
     "accounts", "email_action_tokens", "account_sessions",
-    "api_tokens", "api_token_usage", "account_events",
+    "api_tokens", "api_token_usage", "account_daily_usage", "account_events",
 }.issubset(portal_tables)
 
 account_id = "portal-test-account"
@@ -137,16 +138,21 @@ INSERT INTO api_token_usage (token_id, usage_date, request_count, last_request_a
 VALUES ('api-token', '2026-12-02', 3, ?)
 """, (now,))
 DB.execute("""
+INSERT INTO account_daily_usage (account_id, usage_date, request_count, last_request_at)
+VALUES (?, '2026-12-02', 3, ?)
+""", (account_id, now))
+DB.execute("""
 INSERT INTO account_events (account_id, event_type, metadata_json, created_at)
 VALUES (?, 'test_event', '{}', ?)
 """, (account_id, now))
 assert DB.execute("SELECT request_count FROM api_token_usage WHERE token_id='api-token'").fetchone()[0] == 3
+assert DB.execute("SELECT request_count FROM account_daily_usage WHERE account_id=?", (account_id,)).fetchone()[0] == 3
 
 # Account deletion cascades credentials/sessions but preserves an anonymized audit event.
 DB.execute("DELETE FROM accounts WHERE id=?", (account_id,))
-for table in ("email_action_tokens", "account_sessions", "api_tokens", "api_token_usage"):
+for table in ("email_action_tokens", "account_sessions", "api_tokens", "api_token_usage", "account_daily_usage"):
     assert DB.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0, f"{table} did not cascade"
 assert DB.execute("SELECT account_id FROM account_events WHERE event_type='test_event'").fetchone()[0] is None
 
-print("Migrations 0003 and 0004 fixture validation: PASS")
+print("Migrations 0003, 0004 and 0005 fixture validation: PASS")
 print("Preserved article rowids, metadata, content, source/run/state mapping, FTS rebuild, FTS triggers, and portal schema constraints.")
