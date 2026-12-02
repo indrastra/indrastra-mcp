@@ -45,7 +45,7 @@ Current D1 state:
 - Blogger Atom: 3,250 records.
 - Blogger historical backfill remains in progress. The preserved checkpoint is `start-index=3251&max-results=50`; an earlier source observation reported approximately 5,216 posts. The difference suggests roughly 1,966 potential records remain, subject to feed changes and deduplication. The six-hour schedule will continue bounded backfill batches after the response-size fix is verified.
 - Wiki@IndraStra: 10 records.
-- OAI-PMH: 469 records examined across nine runs, with 0 additions/updates and no standalone OAI source rows. This appears consistent with higher-priority Blogger canonical records, but exact URL overlap has not yet been independently verified.
+- OAI-PMH: 469 records examined across nine runs, with 0 additions/updates. Live overlap validation found 58 HTTP identifiers in ListRecords and matched all 58 to existing Blogger canonical URLs; no unmatched identifiers were found.
 - Registry sources: three enabled entries (Blogger Atom, OAI-PMH and Wiki RecentChanges Atom).
 - D1 migrations `0001` through `0005` applied to staging only.
 - Portal test accounts, API tokens and usage records: zero after automated cleanup.
