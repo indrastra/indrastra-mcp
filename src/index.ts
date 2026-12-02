@@ -104,7 +104,28 @@ export default {
       legacy: "stateless",
     });
 
-    return handler(request, env, ctx);
+    const startedAt = Date.now();
+    try {
+      const response = await handler(request, env, ctx);
+      console.log(JSON.stringify({
+        event: "mcp_http_request_completed",
+        method: request.method,
+        path: url.pathname,
+        status: response.status,
+        duration_ms: Date.now() - startedAt,
+        protocol_version: request.headers.get("MCP-Protocol-Version"),
+      }));
+      return response;
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "mcp_http_request_failed",
+        method: request.method,
+        path: url.pathname,
+        duration_ms: Date.now() - startedAt,
+        error: String(error),
+      }));
+      throw error;
+    }
   },
 
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
