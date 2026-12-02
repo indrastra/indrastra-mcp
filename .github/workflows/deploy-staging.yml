@@ -104,7 +104,7 @@ jobs:
       - name: Verify registry landing page
         run: |
           PAGE="$(curl --fail-with-body --silent --show-error \
-            "https://indrastra-mcp-staging.indrastra1.workers.dev/")"
+            "https://indrastra-mcp-staging.indrastra1.workers.dev/?smoke=${GITHUB_RUN_ID}")"
           echo "${PAGE}" | grep -q "IndraStra"
           echo "${PAGE}" | grep -q "IndraStra Global"
           echo "${PAGE}" | grep -q "Wiki@IndraStra"
