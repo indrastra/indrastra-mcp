@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../utils/env";
 import {
+  accountActivatedEmail,
   PortalEmailDeliveryError,
   PortalEmailNotConfiguredError,
   loginEmail,
@@ -51,6 +52,12 @@ describe("ZeptoMail integration", () => {
       "",
       "",
     )).rejects.toBeInstanceOf(PortalEmailDeliveryError);
+  });
+
+  it("builds an account activation confirmation", () => {
+    const activated = accountActivatedEmail("https://mcp.example.test", "Researcher");
+    expect(activated.html).toContain("your account is now active");
+    expect(activated.text).toContain("/dashboard");
   });
 
   it("builds token, quota and security notification templates without exposing secrets", () => {
