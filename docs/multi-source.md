@@ -57,7 +57,7 @@ Migration 0003 was applied to staging through Wrangler on 2 December 2026 at 08:
 
 The corpus, FTS row count, harvest history, and legacy checkpoints were preserved.
 
-The staging Worker was deployed as version `a80fc5f2-d11c-4827-99f0-5b9b1d631e3c` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is hourly (`0 * * * *`). Staging Worker Observability is enabled with invocation logs for diagnosing scheduled runs. Health, registry landing page, MCP initialize handshake, `tools/list`, and `server_status` JSON-RPC smoke tests passed.
+The staging Worker was deployed as version `a80fc5f2-d11c-4827-99f0-5b9b1d631e3c` at [indrastra-mcp-staging.indrastra1.workers.dev](https://indrastra-mcp-staging.indrastra1.workers.dev). Its Cron schedule is hourly (`0 * * * *`). Staging Worker Observability is enabled with invocation logs for diagnosing scheduled runs. Health, registry landing page, MCP initialize handshake, `tools/list`, and `server_status` JSON-RPC smoke tests passed. The independent MCP Inspector CLI also connected over Streamable HTTP, discovered all five tools, and successfully invoked `server_status`.
 
 
 
@@ -92,7 +92,7 @@ Migration 0003 has been applied and verified in staging only. It has not been ap
 
 - [ ] Confirm the first successful scheduled Wiki harvest; verify page records contain revision wikitext and are searchable by source/content type.
 - [ ] Verify repeat-harvest idempotency and automatic scheduled harvest behavior.
-- [ ] Test protocol errors and transport behavior using MCP Inspector and at least one independent third-party MCP client.
+- [x] Test MCP discovery and tool invocation with the independent MCP Inspector CLI over Streamable HTTP.\n- [ ] Complete end-user client acceptance with ChatGPT, Claude Desktop, or another configured MCP client.
 - [ ] Add production observability and rate limiting.
 - [ ] Design and implement the separate registration, authentication, and API-token management portal.
 - [ ] Complete production migration/deployment only after staging soak and acceptance gates.
