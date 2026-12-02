@@ -30,7 +30,8 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Add initial migration and indexes.
 - [x] Store Atom archive checkpoints and per-source harvest status.
 - [x] Keep full article content in D1 for initial release.
-- [ ] Verify transaction and idempotent-upsert behavior across repeated scheduled harvests in staging.
+- [x] Add regression tests proving same-content reharvests are unchanged, changed content updates in place, and lower-priority sources cannot overwrite preferred records.
+- [ ] Verify repeat-harvest idempotency on the live staging schedule.
 
 ## Phase 3 — Search and retrieval
 
@@ -49,7 +50,8 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Add unit-level MCP tool contract tests for registration, input validation, parameter binding, empty searches, and degraded status.
 - [x] Add HTTP transport test for MCP initialization through the Worker `/mcp` route.
 - [x] Verify staging `initialize`, `tools/list`, and `server_status` calls over HTTP JSON-RPC.
-- [ ] Validate protocol errors and transport behavior using MCP Inspector and at least one independent third-party MCP client.
+- [x] Add automated MCP transport and tool-call tests for `tools/list` and all five tools.
+- [ ] Complete live staging protocol acceptance and validate with at least one independent third-party MCP client.
 - [ ] Test source traceability and empty-result behavior.
 
 ## Phase 5 — Staging and production
@@ -60,12 +62,14 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Deploy staging Worker and verify root endpoint.
 - [x] Complete first manual staging harvest.
 - [x] Verify initial article records and FTS index counts.
-- [ ] Verify first automatic scheduled harvest and repeat-harvest idempotency.
-- [ ] Complete staging MCP protocol acceptance tests.
+- [ ] Verify the next automatic scheduled harvest after response-budget fixes and confirm repeat-harvest idempotency.
+- [x] Add a post-deployment staging acceptance workflow for initialize, `tools/list`, `server_status`, search, latest records, article retrieval, and harvest status.
+- [ ] Run and pass the post-deployment staging acceptance workflow.
 - [x] Implement public root landing page with source coverage, refresh intervals, security, limitations, support, docs and GitHub links.
 - [x] Add JSON health endpoint at `/health`.
 - [ ] Verify landing page and health endpoint on staging after approved deployment.
-- [ ] Add observability and rate limiting.
+- [x] Enable Worker invocation logs in staging and production configuration; add structured MCP HTTP outcome logs without authorization headers or client IPs.
+- [ ] Implement per-token rate limits after API-token authentication is available. Avoid IP-based keys because shared NAT and privacy proxies can group unrelated clients.
 - [ ] Configure production custom domain `mcp.indrastra.com`.
 - [ ] Deploy production and publish a versioned release.
 
@@ -92,7 +96,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Staging FTS5 count: 3,260; MATCH queries verified for Blogger and Wiki records.
 - [x] Atom checkpoint preserved at start-index 3251, page size 50.
 - [x] OAI-PMH checkpoint and last-success state preserved.
-- [x] Hourly staging Cron and per-source six-hour intervals verified directly from Cloudflare.
+- [x] Six-hour staging Cron and per-source six-hour intervals verified directly from Cloudflare.
 - [ ] First automatic scheduled harvest and idempotency verification.
 - [x] MCP initialize, tools/list, and server_status smoke tests passed over HTTP JSON-RPC.
 - [ ] External third-party MCP-client protocol and tool acceptance tests.
