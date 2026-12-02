@@ -19,7 +19,7 @@
 | `/api/tokens/revoke` | Revoke an API token |
 | `/account/export` | Export account data as JSON |
 | `/logout` | Revoke the current browser session |
-| `/status` | Public operational status page |
+| `/service-status` (also `/status`) | Public operational status page |
 
 The landing page links to registration, sign-in and service status.
 
