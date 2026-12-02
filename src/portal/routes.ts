@@ -8,7 +8,6 @@ import {
 } from "./auth";
 import {
   PortalEmailDeliveryError,
-  PortalEmailNotConfiguredError,
   accountActivatedEmail,
   loginEmail,
   sendPortalEmail,
