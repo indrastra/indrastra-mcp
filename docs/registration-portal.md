@@ -34,6 +34,7 @@ The landing page links to registration, sign-in and service status.
 - Registration and sign-in throttles use a hash of the normalized email address. MCP rate limits are keyed by API token ID, not client IP.
 - Portal form submissions require same-origin Origin or Referer validation.
 - Application logs do not record client IP addresses, bearer tokens, session tokens or email action tokens.
+- Worker observability redacts query strings so one-time verification and sign-in tokens in email links are not retained in invocation URL logs.
 
 ## Initial access tiers
 
