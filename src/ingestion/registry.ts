@@ -21,7 +21,7 @@ export function shouldReplaceSource(existingSourceId: string, incomingSourceId: 
 }
 
 export async function listRegisteredSources(db: D1Database, enabledOnly = false): Promise<RegisteredSource[]> {
-  const where = enabledOnly ? "WHERE enabled = 1" : "";
+  const where = enabledOnly ? "WHERE s.enabled = 1" : "";
   const result = await db.prepare(
     `SELECT s.source_id, s.name, s.source_type, s.endpoint_url, s.enabled, s.priority, s.harvest_interval_hours, s.content_type, s.metadata_json,
             (SELECT MAX(h.last_success_at) FROM harvest_state h WHERE h.source_id = s.source_id) AS last_success_at
@@ -32,8 +32,8 @@ export async function listRegisteredSources(db: D1Database, enabledOnly = false)
 
 export async function getRegisteredSource(db: D1Database, sourceId: string): Promise<RegisteredSource | null> {
   return db.prepare(
-    "SELECT s.source_id, s.name, s.source_type, s.endpoint_url, s.enabled, s.priority, s.harvest_interval_hours, s.content_type, s.metadata_json,
+    `SELECT s.source_id, s.name, s.source_type, s.endpoint_url, s.enabled, s.priority, s.harvest_interval_hours, s.content_type, s.metadata_json,
             (SELECT MAX(h.last_success_at) FROM harvest_state h WHERE h.source_id = s.source_id) AS last_success_at
-     FROM sources s WHERE s.source_id = ?",
+     FROM sources s WHERE s.source_id = ?`,
   ).bind(sourceId).first<RegisteredSource>();
 }
