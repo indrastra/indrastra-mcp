@@ -173,7 +173,9 @@ jobs:
             status: "passed",
             indexed_articles: status.indexed_article_count,
             wiki_search_results: search.result_count,
-            latest_wiki_results: latest.result_count
+            latest_wiki_results: latest.result_count,
+            portal_routes: ["register", "login", "status"],
+            dashboard_requires_session: true
           }, null, 2));
           NODE
       - name: Restore six-hour Cron after migration/deploy failure
