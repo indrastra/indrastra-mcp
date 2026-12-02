@@ -152,6 +152,61 @@ describe("MCP tool acceptance", () => {
   });
 });
 
+
+describe("MCP API token access control", () => {
+  it("requires a bearer token when production authentication is enabled", async () => {
+    const env = makeEnv();
+    env.MCP_AUTH_REQUIRED = "true";
+    const response = await worker.fetch(new Request("https://mcp.test/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 20, method: "tools/list", params: {} }),
+    }), env, ctx);
+    expect(response.status).toBe(401);
+  });
+
+  it("rejects invalid bearer tokens even when staging permits anonymous access", async () => {
+    const env = makeEnv();
+    const response = await worker.fetch(new Request("https://mcp.test/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + "x".repeat(43),
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 21, method: "tools/list", params: {} }),
+    }), env, ctx);
+    expect(response.status).toBe(401);
+  });
+
+  it("enforces the per-token rate limit before MCP tool execution", async () => {
+    const rawToken = "is_test_" + "a".repeat(43);
+    const DB = {
+      prepare: () => ({
+        bind: () => ({
+          first: async () => ({ id: "token-1", account_id: "account-1", tier: "community" }),
+        }),
+      }),
+    } as unknown as D1Database;
+    const env = {
+      ...makeEnv(),
+      DB,
+      MCP_COMMUNITY_RATE_LIMITER: { limit: async () => ({ success: false }) },
+    };
+    const response = await worker.fetch(new Request("https://mcp.test/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${rawToken}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 22, method: "tools/list", params: {} }),
+    }), env, ctx);
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("60");
+  });
+});
+
 describe("MCP HTTP transport acceptance", () => {
   it("accepts protocol initialization over the deployed /mcp route", async () => {
     const { response, payload, raw } = await postRpc("initialize", 1, {
