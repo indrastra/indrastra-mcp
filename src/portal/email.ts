@@ -73,6 +73,9 @@ export async function sendPortalEmail(
   htmlbody: string,
   textbody: string,
 ): Promise<void> {
+  // Email-provider delivery is retained only for the legacy staging flow.
+  // Production authentication and account operations must never call Zoho.
+  if (env.DEPLOYMENT_STAGE === "production") throw new PortalEmailNotConfiguredError();
   const apiKey = env.CPAAS_API_KEY ?? env.ZEPTOMAIL_API_KEY;
   if (!apiKey) throw new PortalEmailNotConfiguredError();
 
