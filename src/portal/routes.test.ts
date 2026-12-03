@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../utils/env";
 import { handlePortalRequest } from "./routes";
+import { googleControlsEmailAddress } from "./google-oauth";
 
 function testEnv(overrides: Partial<Env> = {}): Env {
   return {
@@ -267,5 +268,25 @@ describe("portal routes", () => {
       testEnv(),
     );
     expect(response?.status).toBe(410);
+  });
+});
+
+
+describe("Google email ownership policy", () => {
+  it("accepts Gmail addresses as Google-authoritative", () => {
+    expect(googleControlsEmailAddress("reader@gmail.com")).toBe(true);
+    expect(googleControlsEmailAddress("reader@googlemail.com")).toBe(true);
+  });
+
+  it("accepts a Workspace address only when the verified hosted domain matches", () => {
+    expect(googleControlsEmailAddress("reader@example.org", "example.org")).toBe(true);
+    expect(googleControlsEmailAddress("reader@example.org", "other.org")).toBe(false);
+    expect(googleControlsEmailAddress("reader@example.org")).toBe(false);
+  });
+
+  it("rejects malformed or untrusted email domains", () => {
+    expect(googleControlsEmailAddress("reader@notgmail.com")).toBe(false);
+    expect(googleControlsEmailAddress("reader@gmail.com.attacker.test")).toBe(false);
+    expect(googleControlsEmailAddress("not-an-email")).toBe(false);
   });
 });
