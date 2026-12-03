@@ -131,6 +131,41 @@ describe("portal routes", () => {
     expect(statements.some((sql) => sql.includes("id != ?"))).toBe(true);
   });
 
+  it("keeps a delivered sign-in link valid when the audit write fails", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("accepted", { status: 200 }));
+    const account = {
+      id: "account-1", email: "researcher@example.org", full_name: "Researcher",
+      organization: null, status: "active", tier: "community",
+    };
+    const statements: string[] = [];
+    const DB = {
+      prepare: (sql: string) => ({
+        bind: () => ({
+          first: async () => sql.includes("FROM accounts WHERE email") ? account : null,
+          run: async () => {
+            statements.push(sql);
+            if (sql.includes("INSERT INTO account_events")) throw new Error("audit storage unavailable");
+            return { success: true, meta: { changes: 1 } };
+          },
+        }),
+      }),
+    } as unknown as D1Database;
+    const response = await handlePortalRequest(
+      new Request("https://mcp.example.test/api/login", {
+        method: "POST",
+        headers: {
+          Origin: "https://mcp.example.test",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: "email=researcher%40example.org",
+      }),
+      testEnv({ DB, ZEPTOMAIL_API_KEY: "test-secret" }),
+    );
+    expect(response?.status).toBe(202);
+    expect(statements.some((sql) => sql.includes("id != ?"))).toBe(true);
+    expect(statements.some((sql) => sql.includes("UPDATE email_action_tokens") && sql.includes("WHERE id = ?"))).toBe(false);
+  });
+
   it("uses the same sign-in response when no account exists", async () => {
     const prepare = vi.fn(() => ({
       bind: () => ({ first: async () => null }),
