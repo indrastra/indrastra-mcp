@@ -448,7 +448,7 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
     const now = new Date().toISOString();
     await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status=?, records_seen=?, records_added=?, records_updated=? WHERE id=?")
       .bind(now, status, counts.seen, counts.added, counts.updated, runId).run();
-    await env.DB.prepare("INSERT INTO harvest_state (source, source_id, last_success_at, updated_at, ingestion_watermark) VALUES (?, ?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET last_success_at=excluded.last_success_at, updated_at=excluded.updated_at, ingestion_watermark=COALESCE(excluded.ingestion_watermark, harvest_state.ingestion_watermark)")
+    await env.DB.prepare("INSERT INTO harvest_state (source, source_id, last_success_at, updated_at, ingestion_watermark) VALUES (?, ?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET last_success_at=excluded.last_success_at, updated_at=excluded.updated_at, ingestion_watermark=CASE WHEN excluded.ingestion_watermark IS NULL THEN harvest_state.ingestion_watermark WHEN harvest_state.ingestion_watermark IS NULL OR excluded.ingestion_watermark > harvest_state.ingestion_watermark THEN excluded.ingestion_watermark ELSE harvest_state.ingestion_watermark END")
       .bind(sourceType, sourceId, now, now, sourceId === "indrastra-blog" && sourceType === "atom" ? ingestionWatermark : null).run();
     return { ...counts, pages, checkpoint: checkpoint === ARCHIVE_COMPLETE ? null : checkpoint };
   } catch (error) {
