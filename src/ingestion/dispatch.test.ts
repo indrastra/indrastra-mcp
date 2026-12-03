@@ -23,6 +23,18 @@ describe("source interval scheduling", () => {
     expect(isSourceDue({ last_success_at: "2026-12-02T07:00:00.000Z", harvest_interval_hours: 6 }, now)).toBe(false);
     expect(isSourceDue({ last_success_at: "2026-12-02T05:59:59.000Z", harvest_interval_hours: 6 }, now)).toBe(true);
   });
+  it("allows up to one minute of Cron scheduling jitter", () => {
+    expect(isSourceDue({
+      last_success_at: "2026-12-02T18:00:59.857Z",
+      harvest_interval_hours: 6,
+    }, Date.parse("2026-12-03T00:00:33.423Z"))).toBe(true);
+  });
+  it("does not run sources more than one minute before their interval", () => {
+    expect(isSourceDue({
+      last_success_at: "2026-12-02T18:02:00.000Z",
+      harvest_interval_hours: 6,
+    }, Date.parse("2026-12-03T00:00:00.000Z"))).toBe(false);
+  });
   it("treats invalid timestamps as due", () => expect(isSourceDue({ last_success_at: "invalid", harvest_interval_hours: 6 }, now)).toBe(true));
 });
 
