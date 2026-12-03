@@ -81,27 +81,30 @@ export async function recordApiTokenUsage(
   const now = new Date().toISOString();
   const day = now.slice(0, 10);
   const quota = Math.max(1, Math.floor(dailyQuota));
-  const accountUsage = await env.DB.prepare(
-    `INSERT INTO account_daily_usage (account_id, usage_date, request_count, last_request_at)
-     VALUES (?, ?, 1, ?)
-     ON CONFLICT(account_id, usage_date) DO UPDATE SET
-       request_count = account_daily_usage.request_count + 1,
-       last_request_at = excluded.last_request_at
-     WHERE account_daily_usage.request_count < ?
-     RETURNING request_count`,
-  ).bind(accountId, day, now, quota).first<{ request_count: number }>();
-
-  if (!accountUsage) return null;
-
-  await env.DB.batch([
-    env.DB.prepare("UPDATE api_tokens SET last_used_at = ? WHERE id = ? AND status = 'active'").bind(now, tokenId),
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO account_daily_usage (account_id, usage_date, request_count, last_request_at)
+       SELECT ?, ?, 1, ?
+       WHERE EXISTS (SELECT 1 FROM api_tokens WHERE id = ? AND status = 'active' AND revoked_at IS NULL)
+       ON CONFLICT(account_id, usage_date) DO UPDATE SET
+         request_count = account_daily_usage.request_count + 1,
+         last_request_at = excluded.last_request_at
+       WHERE account_daily_usage.request_count < ?
+       RETURNING request_count`,
+    ).bind(accountId, day, now, tokenId, quota),
+    env.DB.prepare(
+      "UPDATE api_tokens SET last_used_at = ? WHERE id = ? AND status = 'active' AND revoked_at IS NULL AND changes() > 0",
+    ).bind(now, tokenId),
     env.DB.prepare(
       `INSERT INTO api_token_usage (token_id, usage_date, request_count, last_request_at)
-       VALUES (?, ?, 1, ?)
+       SELECT ?, ?, 1, ? WHERE changes() > 0
        ON CONFLICT(token_id, usage_date) DO UPDATE SET
          request_count = request_count + 1,
          last_request_at = excluded.last_request_at`,
     ).bind(tokenId, day, now),
   ]);
+
+  const accountUsage = results[0]?.results?.[0] as { request_count?: number } | undefined;
+  if (!accountUsage || typeof accountUsage.request_count !== "number") return null;
   return accountUsage.request_count;
 }
