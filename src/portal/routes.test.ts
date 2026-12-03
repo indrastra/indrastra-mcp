@@ -95,7 +95,7 @@ describe("portal routes", () => {
     );
     expect(response?.status).toBe(202);
     expect(await response?.text()).toContain("If an active account exists");
-    expect(statements.some((sql) => sql.includes("id != ?"))).toBe(false);
+    expect(statements.some((sql) => sql.includes("id < ?"))).toBe(false);
   });
 
   it("consumes previous sign-in links only after replacement email is accepted", async () => {
