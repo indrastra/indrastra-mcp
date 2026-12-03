@@ -379,6 +379,17 @@ async function getRegistryIngestionWatermark(env: Env, sourceType: "atom" | "rss
   return legacy?.last_success_at ?? null;
 }
 
+export function resolveBloggerScanStartedAt(
+  previousCheckpoint: string | null,
+  storedScanStartedAt: string | null,
+  ingestionWatermark: string | null,
+  runStartedAt: string,
+): string {
+  return previousCheckpoint === ARCHIVE_COMPLETE
+    ? runStartedAt
+    : storedScanStartedAt ?? ingestionWatermark ?? runStartedAt;
+}
+
 async function getRegistryScanStartedAt(env: Env, sourceType: "atom" | "rss", sourceId: string): Promise<string | null> {
   try {
     const row = await env.DB.prepare("SELECT ingestion_scan_started_at FROM harvest_state WHERE source = ? AND source_id = ?")
@@ -413,9 +424,12 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
       ? await getRegistryScanStartedAt(env, sourceType, sourceId)
       : null;
     const ingestionScanStartedAt = isBlogger
-      ? (previous === ARCHIVE_COMPLETE
-          ? runStartedAt
-          : storedScanStartedAt ?? await getRegistryIngestionWatermark(env, sourceType, sourceId) ?? runStartedAt)
+      ? resolveBloggerScanStartedAt(
+          previous,
+          storedScanStartedAt,
+          await getRegistryIngestionWatermark(env, sourceType, sourceId),
+          runStartedAt,
+        )
       : null;
     if (isBlogger && ingestionScanStartedAt) {
       await env.DB.prepare(
