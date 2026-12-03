@@ -50,9 +50,8 @@ export async function sendPortalEmail(
   const transientStatuses = new Set([408, 429, 500, 502, 503, 504]);
 
   for (let attempt = 0; attempt < 3; attempt++) {
-    let response: Response;
     try {
-      response = await fetch(apiUrl.toString(), {
+      const response = await fetch(apiUrl.toString(), {
         method: "POST",
         redirect: "manual",
         headers: {
@@ -63,30 +62,29 @@ export async function sendPortalEmail(
         body,
         signal: AbortSignal.timeout(10_000),
       });
-    } catch {
-      if (attempt < 2) {
-        await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
-        continue;
+
+      if ((response.status >= 300 && response.status < 400) || response.redirected) {
+        await response.body?.cancel();
+        throw new PortalEmailDeliveryError(response.status);
       }
-      throw new Error("Transactional email provider request failed after retries.");
-    }
+      if (response.ok) {
+        await response.body?.cancel();
+        return;
+      }
 
-    if ((response.status >= 300 && response.status < 400) || response.redirected) {
-      await response.body?.cancel();
-      throw new PortalEmailDeliveryError(response.status);
-    }
-    if (response.ok) {
-      await response.body?.cancel();
-      return;
-    }
-
-    const errorBody = await response.text();
-    if (/TM_7001|Duplicate idempotency key/i.test(errorBody)) {
-      // The provider already accepted this idempotent submission on an earlier attempt.
-      return;
-    }
-    if (!transientStatuses.has(response.status) || attempt === 2) {
-      throw new PortalEmailDeliveryError(response.status);
+      // Reading the response body can fail independently of fetch(). Keep it
+      // inside the retry boundary and reuse the same idempotency key and body.
+      const errorBody = await response.text();
+      if (/TM_7001|Duplicate idempotency key/i.test(errorBody)) return;
+      if (!transientStatuses.has(response.status)) {
+        throw new PortalEmailDeliveryError(response.status);
+      }
+      if (attempt === 2) throw new PortalEmailDeliveryError(response.status);
+    } catch (error) {
+      if (error instanceof PortalEmailDeliveryError) throw error;
+      if (attempt === 2) {
+        throw new Error("Transactional email provider request failed after retries.");
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
   }
