@@ -105,6 +105,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [ ] Verify live repeat-harvest idempotency across subsequent runs.
 - [x] MCP initialize, tools/list, and server_status smoke tests passed over HTTP JSON-RPC.
 - [ ] External third-party MCP-client protocol and tool acceptance tests.
+- [ ] Define and exercise a production schema/Worker rollback strategy before any production migration.
 - [ ] Production deployment and release gates.
 
 ## CI validation
