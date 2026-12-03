@@ -86,6 +86,7 @@ assert state["source_id"] == "indrastra-blog" and state["checkpoint"] == "start-
 DB.executescript((ROOT / "migrations" / "0004_registration_portal.sql").read_text())
 DB.executescript((ROOT / "migrations" / "0005_account_daily_quotas.sql").read_text())
 DB.executescript((ROOT / "migrations" / "0006_blogger_ingestion_watermark.sql").read_text())
+DB.executescript((ROOT / "migrations" / "0007_google_oauth.sql").read_text())
 
 # The initial watermark is backfilled from the prior run start, not its completion time.
 watermark = DB.execute(
@@ -101,6 +102,7 @@ portal_tables = {
 assert {
     "accounts", "email_action_tokens", "account_sessions",
     "api_tokens", "api_token_usage", "account_daily_usage", "account_events",
+    "google_identities", "google_oauth_transactions",
 }.issubset(portal_tables)
 
 account_id = "portal-test-account"
@@ -156,11 +158,31 @@ VALUES (?, 'test_event', '{}', ?)
 assert DB.execute("SELECT request_count FROM api_token_usage WHERE token_id='api-token'").fetchone()[0] == 3
 assert DB.execute("SELECT request_count FROM account_daily_usage WHERE account_id=?", (account_id,)).fetchone()[0] == 3
 
+# Google identity is one-to-one with an account; OAuth transactions are short-lived records.
+DB.execute(
+    "INSERT INTO google_identities (google_sub, account_id, email_at_link, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)",
+    ("google-sub-1", account_id, "researcher@example.org", now, now),
+)
+DB.execute(
+    "INSERT INTO google_oauth_transactions (state_hash, nonce, code_verifier, intent, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+    ("state-hash", "nonce", "verifier", "login", now, "2026-12-02T00:10:00Z"),
+)
+assert DB.execute("SELECT account_id FROM google_identities WHERE google_sub='google-sub-1'").fetchone()[0] == account_id
+try:
+    DB.execute(
+        "INSERT INTO google_identities (google_sub, account_id, email_at_link, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)",
+        ("google-sub-2", account_id, "researcher@example.org", now, now),
+    )
+    raise AssertionError("A second Google identity was linked to the same account")
+except sqlite3.IntegrityError:
+    pass
+
+
 # Account deletion cascades credentials/sessions but preserves an anonymized audit event.
 DB.execute("DELETE FROM accounts WHERE id=?", (account_id,))
-for table in ("email_action_tokens", "account_sessions", "api_tokens", "api_token_usage", "account_daily_usage"):
+for table in ("email_action_tokens", "account_sessions", "api_tokens", "api_token_usage", "account_daily_usage", "google_identities"):
     assert DB.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0, f"{table} did not cascade"
 assert DB.execute("SELECT account_id FROM account_events WHERE event_type='test_event'").fetchone()[0] is None
 
-print("Migrations 0003, 0004, 0005 and 0006 fixture validation: PASS")
-print("Preserved article rowids, metadata, content, source/run/state mapping, Blogger ingestion watermark backfill, FTS rebuild, FTS triggers, and portal schema constraints.")
+print("Migrations 0003, 0004, 0005, 0006 and 0007 fixture validation: PASS")
+print("Preserved article rowids, metadata, content, source/run/state mapping, Blogger ingestion watermark backfill, FTS rebuild, FTS triggers, and portal schema constraints, Google identity uniqueness and OAuth transaction storage.")
