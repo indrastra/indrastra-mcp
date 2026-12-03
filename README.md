@@ -8,25 +8,25 @@ IndraStra MCP is a Model Context Protocol (MCP) server that provides AI assistan
 
 **Multi-source ingestion is deployed to staging. Production remains isolated and unchanged.**
 
-### Staging status — 2 December 2026
+### Staging status — 3 December 2026
 
 - Worker: https://indrastra-mcp-staging.indrastra1.workers.dev/
 - MCP endpoint: https://indrastra-mcp-staging.indrastra1.workers.dev/mcp
 - Dedicated D1 database: `indrastra-mcp-staging-db`
 - Migrations `0001` through `0005` are applied to staging only. Migrations 0004–0005 add the registration portal, hashed sessions/API tokens, usage accounting and account-wide daily quotas.
-- Staging contains 3,260 articles and 3,260 FTS5 rows: 3,250 Blogger articles and 10 Wiki pages with revision content.
+- Staging contains 3,610 articles and 3,610 FTS5 rows: 3,600 Blogger articles and 10 Wiki pages with revision content.
 - The source registry contains three enabled sources: IndraStra Global Atom, IndraStra OAI-PMH, and Wiki@IndraStra.
-- Blogger historical backfill is not complete: its preserved checkpoint is `start-index=3251&max-results=50`, following an earlier source estimate of approximately 5,216 posts. The difference suggests roughly 1,966 potential records remain, subject to feed changes and deduplication. The adaptive page-size fix must be verified on the next scheduled run; subsequent six-hour runs will continue the backfill in bounded batches.
+- Blogger historical backfill is not complete: its preserved checkpoint is `start-index=3601&max-results=50`, following an earlier source estimate of approximately 5,216 posts. The difference suggests roughly 1,616 potential records remain, subject to feed changes and deduplication. The adaptive page-size fix must be verified on the next scheduled run; subsequent six-hour runs will continue the backfill in bounded batches.
 - Staging Cron runs every six hours (`0 */6 * * *`); each source has its own six-hour harvest interval.
 - The first successful Wiki harvest imported 10 pages with revision content. An FTS search for `BMO` returned the expected Wiki page.
-- The 2 December 12:00 UTC Blogger and OAI-PMH runs failed at the then-active 1 MB response limit. Adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response budget have since been deployed. The next scheduled run is required to verify recovery and live repeat-harvest idempotency.
+- The 2 December 12:00 UTC Blogger and OAI-PMH runs failed at the then-active 1 MB response limit. Adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response budget have since been deployed. The 2 December 18:00 UTC run recovered: Blogger processed 360 records (350 added), Wiki processed 10 records (10 updated), and OAI-PMH checked 58 overlapping identifiers (0 changes). The expected 3 December 00:00 UTC run is missing from D1 harvest history although the six-hour Cron remains configured; the next scheduled time is 06:00 UTC (11:30 IST).
 - Live staging MCP acceptance passed initialization, `tools/list`, and all five MCP tools. The independent MCP Inspector CLI also discovered the tools and successfully called `server_status`.
 - Live portal acceptance passed the registration and sign-in pages, public service-status page, and unauthenticated dashboard redirect.
 - Public operational status: `/service-status`. Registration portal: `/register`; sign-in: `/login`; dashboard: `/dashboard`; account export: `/account/export`.
 - MCP API bearer-token enforcement is enabled in the production configuration. Staging permits anonymous MCP access for acceptance testing; supplied invalid tokens are rejected.
 - Live staging acceptance also created and removed a temporary account/token, verified bearer-token authentication, confirmed D1 usage accounting, and confirmed that the account-wide daily quota returns HTTP 429 when exhausted. Cleanup left zero test accounts, API tokens, or usage rows.
 - Initial limits are Community 120/minute and 10,000/day, Institutional 600/minute and 100,000/day, and Partner 1,200/minute and 500,000/day. Per-minute limits are per token; daily quotas are account-wide and reset at 00:00 UTC.
-- CI has passed TypeScript, Vitest, dependency audit, Wrangler type generation, migration validation, and staging protocol/portal acceptance.
+- Previous CI runs passed TypeScript, dependency audit and type generation; the current review-fix test suite is being corrected and rerun before deployment.
 - ZeptoMail integration and transactional templates are implemented, including bounded idempotent retries. The dedicated Agent, sender-domain authentication and `ZEPTOMAIL_API_KEY` secret are not configured yet; registration email delivery remains disabled until that setup is complete.
 - A third-party AI-client acceptance test and independent security review remain release gates.
 
