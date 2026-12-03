@@ -87,18 +87,20 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Production and staging D1 databases provisioned in APAC.
 - [x] Initial schema and FTS5 migration applied and verified in staging.
 - [x] Atom/OAI-PMH parsers, normalization, batch upserts, checkpoints, retries, and harvest-run tracking implemented.
-- [x] FTS5 virtual table and maintenance triggers; 3,250 existing article records and 3,250 FTS rows verified immediately after migration 0003; current staging count is 3,260 articles and 3,260 FTS rows after Wiki ingestion.
+- [x] FTS5 virtual table and maintenance triggers; 3,250 existing article records and 3,250 FTS rows verified immediately after migration 0003; current staging count is 3,610 articles and 3,610 FTS5 docsize entries (3,600 Blogger articles and 10 Wiki pages).
 - [x] MCP retrieval tool surface implemented.
 - [x] Staging Worker deployed and responding.
 - [x] Staging manual trigger authenticated and accepted.
 - [x] Initial staging Atom harvest (historical baseline): 450 seen and added, 0 updated; subsequent source backfill increased the preserved staging corpus to 3,250 records.
 - [x] First staging OAI-PMH harvest: 59 seen, 0 added, 0 updated.
-- [x] Staging D1 article count after the first successful Wiki harvest: 3,260 (3,250 Blogger articles and 10 Wiki pages).
-- [x] Staging FTS5 count: 3,260; MATCH queries verified for Blogger and Wiki records.
-- [x] Atom checkpoint preserved at start-index 3251, page size 50.
+- [x] Staging D1 article count: 3,610 (3,600 Blogger articles and 10 Wiki pages).
+- [x] Staging FTS5 docsize count: 3,610; MATCH queries verified for Blogger and Wiki records.
+- [x] Atom checkpoint preserved at start-index 3601, page size 50.
 - [x] OAI-PMH checkpoint and last-success state preserved.
 - [x] Six-hour staging Cron and per-source six-hour intervals verified directly from Cloudflare.
-- [ ] First automatic scheduled harvest and idempotency verification.
+- [x] 2 December 18:00 UTC scheduled harvest recovered after response-budget changes: Blogger 360 seen / 350 added; Wiki 10 seen / 10 updated; OAI-PMH 58 seen / 0 changed.
+- [ ] Investigate missing 3 December 00:00 UTC Cron run and verify the next six-hour trigger.
+- [ ] Verify live repeat-harvest idempotency across subsequent runs.
 - [x] MCP initialize, tools/list, and server_status smoke tests passed over HTTP JSON-RPC.
 - [ ] External third-party MCP-client protocol and tool acceptance tests.
 - [ ] Production deployment and release gates.
@@ -123,7 +125,7 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] Implement and CI-validate MediaWiki RecentChanges-to-page-content enrichment adapter.
 - [x] Keep source administration private; MCP retrieval tools remain read-only.
 - [x] Confirm the first successful scheduled Wiki harvest; 10 page records with revision content were imported and an FTS search returned the expected Wiki page.
-- [ ] Complete Blogger historical backfill. Current preserved checkpoint: `start-index=3251&max-results=50`; the source previously reported approximately 5,216 posts. Continue in bounded batches and verify the adaptive response-size handling.
+- [ ] Complete Blogger historical backfill. Current preserved checkpoint: `start-index=3601&max-results=50`; the source previously reported approximately 5,216 posts, leaving roughly 1,616 potential records before deduplication. Continue in bounded batches.
 - [x] Verify OAI-PMH overlap: a live ListRecords diagnostic found 58 HTTP identifiers and matched all 58 to existing Blogger canonical URLs; 0 unmatched. The 469 records examined across nine runs correctly produced no standalone OAI rows because Blogger has higher source priority.
 
 See [multi-source registry design](multi-source.md).
@@ -146,7 +148,8 @@ See [multi-source registry design](multi-source.md).
 - [x] Add scheduled cleanup for expired email tokens, sessions, usage counters, and old audit events.
 - [x] Add a public operational status page at `/service-status`.
 - [x] Pass live staging acceptance for registration/login pages, public status, session-gated dashboard, bearer-token authentication, D1 usage accounting, and account-wide daily quota rejection; temporary test account and token were deleted.
-- [ ] Complete an independent security review, abuse testing, and staging acceptance after the latest portal deployment.
+- [x] Address all five major and ten minor CodeRabbit findings in the current development branch; validate with CI and a fresh review before marking the review gate complete.
+- [ ] Complete an independent security review and abuse testing.
 - [ ] Define administrative workflow for Institutional and Partner tier approval and changes.
 - [ ] Confirm final production quota policy before release.
 
