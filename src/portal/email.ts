@@ -68,7 +68,13 @@ export async function sendPortalEmail(
         throw new PortalEmailDeliveryError(response.status);
       }
       if (response.ok) {
-        await response.body?.cancel();
+        // The provider has accepted the message. Body cleanup is best-effort;
+        // a stream cancellation failure must not cause a duplicate retry.
+        try {
+          await response.body?.cancel();
+        } catch {
+          // Ignore cleanup failure after successful delivery.
+        }
         return;
       }
 
