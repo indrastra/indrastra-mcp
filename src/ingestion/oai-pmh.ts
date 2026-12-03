@@ -7,7 +7,19 @@ export type OaiPage = {
   error: string | null;
 };
 
-export function parseOaiPmh(xml: string, harvestedAt = new Date().toISOString()): OaiPage {
+export type OaiParseOptions = {
+  sourceId?: string;
+  contentType?: string;
+  harvestedAt?: string;
+};
+
+export function parseOaiPmh(xml: string, harvestedAtOrOptions: string | OaiParseOptions = new Date().toISOString()): OaiPage {
+  const options: OaiParseOptions = typeof harvestedAtOrOptions === "string"
+    ? { harvestedAt: harvestedAtOrOptions }
+    : harvestedAtOrOptions;
+  const harvestedAt = options.harvestedAt ?? new Date().toISOString();
+  const sourceId = options.sourceId ?? "indrastra-oai";
+  const contentType = options.contentType ?? "article";
   const parsed = xmlParser.parse(xml) as Record<string, unknown>;
   const root = (parsed["OAI-PMH"] ?? {}) as Record<string, unknown>;
   const error = root.error as Record<string, unknown> | undefined;
@@ -45,6 +57,8 @@ export function parseOaiPmh(xml: string, harvestedAt = new Date().toISOString())
     articles.push({
       id: identifier ?? url,
       source: "oai-pmh",
+      source_id: sourceId,
+      content_type: contentType,
       source_identifier: identifier,
       title,
       author: creator,
