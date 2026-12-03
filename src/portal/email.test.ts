@@ -139,6 +139,26 @@ describe("ZeptoMail integration", () => {
     expect(deliveryError.providerMessage).not.toContain("abcdefghijklmnopqrstuvwxyz0123456789");
   });
 
+  it("extracts Zoho CPaaS errors nested under data", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      data: { error_code: "TM_3004", message: "Invalid sender configuration" },
+      message: "error",
+    }), { status: 500 }));
+    let caught: unknown;
+    try {
+      await sendPortalEmail({ ZEPTOMAIL_API_KEY: "test" } as Env,
+        "person@example.org", "Verify", "", "");
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(PortalEmailDeliveryError);
+    expect(caught).toMatchObject({
+      status: 500,
+      providerCode: "TM_3004",
+      providerMessage: "Invalid sender configuration",
+    });
+  });
+
   it("captures provider error details after the final transient retry", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response("temporary", { status: 503 }))
