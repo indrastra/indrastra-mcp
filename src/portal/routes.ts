@@ -197,7 +197,7 @@ async function sendActionEmail(
 
 async function handleRegister(request: Request, env: Env): Promise<Response> {
   if (!isSameOriginPost(request)) return htmlResponse(registerPage(env, "Request origin could not be verified.", true), 403);
-  if (!env.ZEPTOMAIL_API_KEY) return htmlResponse(registerPage(env, "Email verification is temporarily unavailable. Please try again later.", true), 503);
+  if (!(env.CPAAS_API_KEY ?? env.ZEPTOMAIL_API_KEY)) return htmlResponse(registerPage(env, "Email verification is temporarily unavailable. Please try again later.", true), 503);
   const form = await readForm(request);
   if (!form) return htmlResponse(registerPage(env, "The submitted form is invalid or too large.", true), 400);
 
@@ -323,7 +323,7 @@ async function handleVerify(request: Request, env: Env): Promise<Response> {
 
 async function handleLoginRequest(request: Request, env: Env): Promise<Response> {
   if (!isSameOriginPost(request)) return htmlResponse(loginPage(env, "Request origin could not be verified.", true), 403);
-  if (!env.ZEPTOMAIL_API_KEY) return htmlResponse(loginPage(env, "Email sign-in is temporarily unavailable. Please try again later.", true), 503);
+  if (!(env.CPAAS_API_KEY ?? env.ZEPTOMAIL_API_KEY)) return htmlResponse(loginPage(env, "Email sign-in is temporarily unavailable. Please try again later.", true), 503);
   const form = await readForm(request);
   const email = form ? formString(form, "email").toLowerCase() : "";
   if (!isValidEmail(email)) return htmlResponse(loginPage(env, "Enter a valid email address.", true), 400);
