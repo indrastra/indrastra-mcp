@@ -140,10 +140,19 @@ describe("ZeptoMail integration", () => {
   });
 
   it("extracts Zoho CPaaS errors nested under data", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
-      data: { error_code: "TM_3004", message: "Invalid sender configuration" },
-      message: "error",
-    }), { status: 500 }));
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        data: { error_code: "TM_3004", message: "Invalid sender configuration" },
+        message: "error",
+      }), { status: 500 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        data: { error_code: "TM_3004", message: "Invalid sender configuration" },
+        message: "error",
+      }), { status: 500 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        data: { error_code: "TM_3004", message: "Invalid sender configuration" },
+        message: "error",
+      }), { status: 500 }));
     let caught: unknown;
     try {
       await sendPortalEmail({ ZEPTOMAIL_API_KEY: "test" } as Env,
