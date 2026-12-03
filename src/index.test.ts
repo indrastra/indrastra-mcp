@@ -17,7 +17,7 @@ const articleRow = {
   content_type: "article",
 };
 
-function makeEnv(): Env {
+function makeEnv(indexedCount = 1): Env {
   const sources = [{
     source_id: "indrastra-blog",
     name: "IndraStra Global",
@@ -30,6 +30,7 @@ function makeEnv(): Env {
       const statement = (values: unknown[] = []) => ({
         async first() {
           if (sql.includes("COUNT(*) AS count FROM articles")) return { count: 1 };
+          if (sql.includes("COUNT(*) AS count FROM articles_fts_docsize")) return { count: indexedCount };
           if (sql.includes("SELECT * FROM articles WHERE url")) return articleRow;
           if (sql.includes("SELECT * FROM articles WHERE id")) return articleRow;
           return null;
@@ -152,6 +153,32 @@ describe("MCP tool acceptance", () => {
   });
 });
 
+
+describe("public service status index accounting", () => {
+  it("reports a healthy FTS5 docsize count when the search index is populated", async () => {
+    const response = await worker.fetch(
+      new Request("https://mcp.test/service-status"),
+      makeEnv(1),
+      ctx,
+    );
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(html).toContain("Full-text search index records");
+    expect(html).toContain("Counts match");
+  });
+
+  it("detects populated articles with an empty FTS5 index", async () => {
+    const response = await worker.fetch(
+      new Request("https://mcp.test/service-status"),
+      makeEnv(0),
+      ctx,
+    );
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(html).toContain("Full-text search index records");
+    expect(html).toContain("Mismatch");
+  });
+});
 
 describe("MCP API token access control", () => {
   it("requires a bearer token when production authentication is enabled", async () => {
