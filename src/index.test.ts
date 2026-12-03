@@ -165,6 +165,20 @@ describe("MCP API token access control", () => {
     expect(response.status).toBe(401);
   });
 
+  it("passes browser CORS preflight to the MCP transport before bearer authentication", async () => {
+    const env = makeEnv();
+    env.MCP_AUTH_REQUIRED = "true";
+    const response = await worker.fetch(new Request("https://mcp.test/mcp", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://client.example",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type,mcp-protocol-version,authorization",
+      },
+    }), env, ctx);
+    expect(response.status).not.toBe(401);
+  });
+
   it("rejects invalid bearer tokens even when staging permits anonymous access", async () => {
     const env = makeEnv();
     const response = await worker.fetch(new Request("https://mcp.test/mcp", {
