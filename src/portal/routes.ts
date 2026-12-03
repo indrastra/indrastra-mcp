@@ -80,6 +80,20 @@ async function audit(env: Env, accountId: string | null, eventType: string, meta
   ).bind(accountId, eventType, JSON.stringify(metadata), new Date().toISOString()).run();
 }
 
+async function safeAudit(env: Env, accountId: string, eventType: string, metadata: Record<string, unknown> = {}): Promise<void> {
+  try {
+    await audit(env, accountId, eventType, metadata);
+  } catch (error) {
+    // A failed audit write must never invalidate a link already accepted by
+    // the transactional email provider or turn successful delivery into failure.
+    console.error(JSON.stringify({
+      event: "portal_audit_write_failed",
+      event_type: eventType,
+      error_type: error instanceof Error ? error.name : "unknown",
+    }));
+  }
+}
+
 function baseUrl(request: Request, env: Env): string {
   return (env.APP_BASE_URL ?? new URL(request.url).origin).replace(/\/$/, "");
 }
@@ -229,18 +243,27 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
   const action = await issueActionToken(env, accountId, "verify_email", VERIFICATION_TTL_MS);
   try {
     await sendActionEmail(env, email, baseUrl(request, env), "verify_email", action.raw);
-    await consumeSupersededActionTokens(env, accountId, "verify_email", action.id);
   } catch (error) {
-    await env.DB.prepare("UPDATE email_action_tokens SET consumed_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), action.id).run();
-    await audit(env, accountId, "verification_email_failed", {
+    try {
+      await env.DB.prepare("UPDATE email_action_tokens SET consumed_at = ? WHERE id = ?")
+        .bind(new Date().toISOString(), action.id).run();
+    } catch (cleanupError) {
+      console.error(JSON.stringify({ event: "email_action_token_cleanup_failed", purpose: "verify_email", error_type: cleanupError instanceof Error ? cleanupError.name : "unknown" }));
+    }
+    await safeAudit(env, accountId, "verification_email_failed", {
       provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
       error_type: error instanceof Error ? error.name : "unknown",
     });
     return htmlResponse(registerPage(env, "If this address is eligible, verification instructions will be sent shortly."), 202);
   }
 
-  await audit(env, accountId, existing ? "verification_email_resent" : "account_registration_started");
+  try {
+    await consumeSupersededActionTokens(env, accountId, "verify_email", action.id);
+  } catch (error) {
+    // Keep the newly delivered token usable even if predecessor cleanup fails.
+    console.error(JSON.stringify({ event: "superseded_email_action_cleanup_failed", purpose: "verify_email", error_type: error instanceof Error ? error.name : "unknown" }));
+  }
+  await safeAudit(env, accountId, existing ? "verification_email_resent" : "account_registration_started");
   return htmlResponse(registerPage(env, "If this address is eligible, verification instructions will be sent shortly."), 202);
 }
 
@@ -308,17 +331,27 @@ async function handleLoginRequest(request: Request, env: Env): Promise<Response>
     const action = await issueActionToken(env, account.id, "login", LOGIN_TTL_MS);
     try {
       await sendActionEmail(env, account.email, baseUrl(request, env), "login", action.raw);
-      await consumeSupersededActionTokens(env, account.id, "login", action.id);
-      await audit(env, account.id, "login_email_sent");
     } catch (error) {
-      await env.DB.prepare("UPDATE email_action_tokens SET consumed_at = ? WHERE id = ?")
-        .bind(new Date().toISOString(), action.id).run();
-      await audit(env, account.id, "login_email_failed", {
+      try {
+        await env.DB.prepare("UPDATE email_action_tokens SET consumed_at = ? WHERE id = ?")
+          .bind(new Date().toISOString(), action.id).run();
+      } catch (cleanupError) {
+        console.error(JSON.stringify({ event: "email_action_token_cleanup_failed", purpose: "login", error_type: cleanupError instanceof Error ? cleanupError.name : "unknown" }));
+      }
+      await safeAudit(env, account.id, "login_email_failed", {
         provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
         error_type: error instanceof Error ? error.name : "unknown",
       });
       return htmlResponse(loginPage(env, "If an active account exists for this address, a sign-in link will arrive shortly."), 202);
     }
+
+    try {
+      await consumeSupersededActionTokens(env, account.id, "login", action.id);
+    } catch (error) {
+      // Do not invalidate an accepted sign-in link because cleanup failed.
+      console.error(JSON.stringify({ event: "superseded_email_action_cleanup_failed", purpose: "login", error_type: error instanceof Error ? error.name : "unknown" }));
+    }
+    await safeAudit(env, account.id, "login_email_sent");
   }
   return htmlResponse(loginPage(env, "If an active account exists for this address, a sign-in link will arrive shortly."), 202);
 }
