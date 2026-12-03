@@ -26,7 +26,7 @@ The landing page links to registration, sign-in and service status.
 ## Security controls
 
 - Email verification is required before an account becomes active.
-- Login and verification links are single-use, stored as SHA-256 hashes, and expire after 15 and 30 minutes respectively.
+- Login and verification links are single-use, stored as SHA-256 hashes, and expire after 15 and 30 minutes respectively. A previously issued link remains usable until its replacement has been accepted by the email provider; only then are superseded links consumed.
 - Browser sessions use random 256-bit tokens stored only as hashes; cookies are Secure, HttpOnly, SameSite=Lax and host-only.
 - API tokens use the `is_test_` or `is_live_` prefix, are displayed once, and are stored only as SHA-256 hashes.
 - Each account can have at most five active API tokens.
