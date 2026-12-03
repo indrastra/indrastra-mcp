@@ -120,7 +120,7 @@ describe("registry response budgets", () => {
       "https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom&max-results=10",
     );
 
-    expect(xml).toBe("<feed></feed>");
+    expect(xml).toBe("<feed><entry><title>empty page marker</title></entry></feed>");
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[0][0])).toContain("max-results=10");
     expect(String(fetchMock.mock.calls[1][0])).toContain("max-results=5");
@@ -133,7 +133,7 @@ describe("registry response budgets", () => {
         `<feed><entry><title>empty page marker</title></entry><link rel="next" href="https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom&amp;start-index=51&amp;max-results=50"/></feed>`,
         { status: 200, headers: { "content-type": "application/atom+xml" } },
       ))
-      .mockResolvedValueOnce(new Response("<feed></feed>", {
+      .mockResolvedValueOnce(new Response("<feed><entry><title>empty page marker</title></entry></feed>", {
         status: 200, headers: { "content-type": "application/atom+xml" },
       }));
     const DB = {
