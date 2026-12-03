@@ -128,7 +128,7 @@ describe("portal routes", () => {
       testEnv({ DB, ZEPTOMAIL_API_KEY: "test-secret" }),
     );
     expect(response?.status).toBe(202);
-    expect(statements.some((sql) => sql.includes("id != ?"))).toBe(true);
+    expect(statements.some((sql) => sql.includes("id < ?"))).toBe(true);
   });
 
   it("keeps a delivered sign-in link valid when the audit write fails", async () => {
@@ -162,7 +162,7 @@ describe("portal routes", () => {
       testEnv({ DB, ZEPTOMAIL_API_KEY: "test-secret" }),
     );
     expect(response?.status).toBe(202);
-    expect(statements.some((sql) => sql.includes("id != ?"))).toBe(true);
+    expect(statements.some((sql) => sql.includes("id < ?"))).toBe(true);
     expect(statements.some((sql) => sql.includes("UPDATE email_action_tokens") && sql.includes("WHERE id = ?"))).toBe(false);
   });
 
