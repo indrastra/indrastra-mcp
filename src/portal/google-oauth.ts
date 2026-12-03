@@ -1,0 +1,266 @@
+import type { Env } from "../utils/env";
+import { createSession } from "./auth";
+import { escapeHtml, randomToken, sha256 } from "./security";
+
+const GOOGLE_AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
+const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
+const GOOGLE_JWKS_ENDPOINT = "https://www.googleapis.com/oauth2/v3/certs";
+const GOOGLE_ISSUERS = new Set(["https://accounts.google.com", "accounts.google.com"]);
+const TRANSACTION_TTL_MS = 10 * 60 * 1000;
+
+type GoogleClaims = {
+  iss?: string;
+  aud?: string | string[];
+  exp?: number;
+  iat?: number;
+  sub?: string;
+  nonce?: string;
+  email?: string;
+  email_verified?: boolean;
+  name?: string;
+};
+
+type OAuthTransaction = {
+  nonce: string;
+  code_verifier: string;
+  intent: "login" | "register";
+  full_name: string | null;
+  organization: string | null;
+  access_purpose: string | null;
+  terms_version: string | null;
+  terms_accepted_at: string | null;
+  expires_at: string;
+};
+
+let jwksCache: { expiresAt: number; keys: JsonWebKey[] } | null = null;
+
+function page(message: string, status = 400): Response {
+  const safe = escapeHtml(message);
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Google sign-in · IndraStra MCP</title><body style="font:16px/1.5 system-ui;max-width:640px;margin:48px auto;padding:0 18px;background:#efefef;color:#172033"><h1>Sign-in unavailable</h1><p>${safe}</p><p><a href="/login">Try again</a> · <a href="/register">Register</a></p></body></html>`, {
+    status,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'" },
+  });
+}
+
+function redirect(path: string, cookie?: string): Response {
+  const headers = new Headers({ Location: path, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+  if (cookie) headers.set("Set-Cookie", cookie);
+  return new Response(null, { status: 303, headers });
+}
+
+function baseUrl(request: Request, env: Env): string {
+  return (env.APP_BASE_URL ?? new URL(request.url).origin).replace(/\/$/, "");
+}
+
+function b64url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function decodePart(value: string): string {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  return atob(padded);
+}
+
+function parseJwtPart<T>(value: string): T {
+  return JSON.parse(decodePart(value)) as T;
+}
+
+async function verifyGoogleIdToken(idToken: string, clientId: string, expectedNonce: string): Promise<GoogleClaims> {
+  const parts = idToken.split(".");
+  if (parts.length !== 3) throw new Error("Malformed Google ID token.");
+  const header = parseJwtPart<{ alg?: string; kid?: string }>(parts[0]);
+  if (header.alg !== "RS256" || !header.kid) throw new Error("Unsupported Google ID token signature.");
+  if (!jwksCache || jwksCache.expiresAt < Date.now()) {
+    const response = await fetch(GOOGLE_JWKS_ENDPOINT, { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error("Unable to retrieve Google's signing keys.");
+    const payload = await response.json() as { keys?: JsonWebKey[] };
+    if (!Array.isArray(payload.keys)) throw new Error("Google signing keys are unavailable.");
+    jwksCache = { keys: payload.keys, expiresAt: Date.now() + 60 * 60 * 1000 };
+  }
+  const jwk = jwksCache.keys.find((key) => (key as JsonWebKey & { kid?: string }).kid === header.kid);
+  if (!jwk) {
+    jwksCache = null;
+    throw new Error("Google signing key was not found.");
+  }
+  const publicKey = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const signature = Uint8Array.from(decodePart(parts[2]), (char) => char.charCodeAt(0));
+  const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", publicKey, signature, new TextEncoder().encode(parts[0] + "." + parts[1]));
+  if (!valid) throw new Error("Google ID token signature is invalid.");
+
+  const claims = parseJwtPart<GoogleClaims>(parts[1]);
+  const now = Math.floor(Date.now() / 1000);
+  const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (!claims.iss || !GOOGLE_ISSUERS.has(claims.iss) || !audiences.includes(clientId) ||
+      !claims.exp || claims.exp <= now || !claims.iat || claims.iat > now + 60 ||
+      !claims.sub || claims.nonce !== expectedNonce ||
+      !claims.email || claims.email_verified !== true) {
+    throw new Error("Google identity claims did not pass validation.");
+  }
+  return claims;
+}
+
+function getRedirectUri(request: Request, env: Env): string {
+  return env.GOOGLE_REDIRECT_URI ?? `${baseUrl(request, env)}/auth/google/callback`;
+}
+
+export async function handleGoogleAuthRequest(request: Request, env: Env): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (url.pathname !== "/auth/google/start" && url.pathname !== "/auth/google/callback") return null;
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return page("Google sign-in is not configured yet.", 503);
+
+  if (url.pathname === "/auth/google/start") {
+    if (request.method !== "GET" && request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, POST" } });
+    let intent = url.searchParams.get("intent") === "register" ? "register" : "login";
+    let fullName: string | null = null;
+    let organization: string | null = null;
+    let purpose: string | null = null;
+    let termsVersion: string | null = null;
+    let termsAcceptedAt: string | null = null;
+    if (request.method === "POST") {
+      const origin = request.headers.get("Origin");
+      if (!origin || new URL(origin).origin !== url.origin) return page("Request origin could not be verified.", 403);
+      const form = await request.formData();
+      intent = "register";
+      fullName = String(form.get("full_name") ?? "").trim().slice(0, 120);
+      organization = String(form.get("organization") ?? "").trim().slice(0, 160) || null;
+      purpose = String(form.get("purpose") ?? "").trim().slice(0, 1000);
+      if (fullName.length < 2 || purpose.length < 10 || form.get("terms") !== "yes") {
+        return page("Enter your name and intended use, and accept the Terms of Service and Privacy Policy.", 400);
+      }
+      termsVersion = env.PORTAL_TERMS_VERSION ?? "legal-kit-current";
+      termsAcceptedAt = new Date().toISOString();
+    } else if (intent !== "register") {
+      intent = "login";
+    }
+
+    const state = randomToken(32);
+    const nonce = randomToken(32);
+    const verifier = randomToken(48);
+    const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+    const now = new Date();
+    await env.DB.prepare(
+      `INSERT INTO google_oauth_transactions
+       (state_hash, nonce, code_verifier, intent, full_name, organization, access_purpose, terms_version, terms_accepted_at, created_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      await sha256(state), nonce, verifier, intent, fullName, organization, purpose, termsVersion, termsAcceptedAt,
+      now.toISOString(), new Date(now.getTime() + TRANSACTION_TTL_MS).toISOString(),
+    ).run();
+
+    const authUrl = new URL(GOOGLE_AUTH_ENDPOINT);
+    authUrl.search = new URLSearchParams({
+      client_id: env.GOOGLE_CLIENT_ID,
+      redirect_uri: getRedirectUri(request, env),
+      response_type: "code",
+      scope: "openid email profile",
+      state,
+      nonce,
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+      prompt: "select_account",
+    }).toString();
+    return redirect(authUrl.toString());
+  }
+
+  if (request.method !== "GET") return new Response("Method not allowed", { status: 405, headers: { Allow: "GET" } });
+  const state = url.searchParams.get("state") ?? "";
+  const code = url.searchParams.get("code") ?? "";
+  if (!state || !code || state.length > 160 || code.length > 4096 || url.searchParams.has("error")) {
+    return page("Google sign-in was cancelled or the authorization response was invalid.", 400);
+  }
+
+  const transaction = await env.DB.prepare(
+    "SELECT nonce, code_verifier, intent, full_name, organization, access_purpose, terms_version, terms_accepted_at, expires_at FROM google_oauth_transactions WHERE state_hash = ? LIMIT 1",
+  ).bind(await sha256(state)).first<OAuthTransaction>();
+  const now = new Date().toISOString();
+  if (!transaction || transaction.expires_at <= now) return page("The sign-in session expired. Please start again.", 400);
+  const consumed = await env.DB.prepare("DELETE FROM google_oauth_transactions WHERE state_hash = ? AND expires_at > ?")
+    .bind(await sha256(state), now).run();
+  if ((consumed.meta?.changes ?? 0) !== 1) return page("This sign-in response has already been used.", 400);
+
+  const tokenResponse = await fetch(GOOGLE_TOKEN_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({
+      code,
+      client_id: env.GOOGLE_CLIENT_ID,
+      client_secret: env.GOOGLE_CLIENT_SECRET,
+      redirect_uri: getRedirectUri(request, env),
+      grant_type: "authorization_code",
+      code_verifier: transaction.code_verifier,
+    }),
+  });
+  if (!tokenResponse.ok) return page("Google could not complete sign-in. Please try again.", 401);
+  const tokenPayload = await tokenResponse.json() as { id_token?: string };
+  if (!tokenPayload.id_token) return page("Google did not return a verified identity token.", 401);
+
+  let claims: GoogleClaims;
+  try {
+    claims = await verifyGoogleIdToken(tokenPayload.id_token, env.GOOGLE_CLIENT_ID, transaction.nonce);
+  } catch (error) {
+    console.error(JSON.stringify({ event: "google_id_token_rejected", error_type: error instanceof Error ? error.name : "unknown" }));
+    return page("Google identity verification failed. Please try again.", 401);
+  }
+  const email = claims.email!.trim().toLowerCase();
+  const linked = await env.DB.prepare("SELECT account_id FROM google_identities WHERE google_sub = ? LIMIT 1")
+    .bind(claims.sub!).first<{ account_id: string }>();
+  let account = linked
+    ? await env.DB.prepare("SELECT id, email, full_name, organization, status, tier FROM accounts WHERE id = ? LIMIT 1")
+        .bind(linked.account_id).first<{ id: string; email: string; full_name: string; organization: string | null; status: string; tier: PortalAccountTier }>()
+    : await env.DB.prepare("SELECT id, email, full_name, organization, status, tier FROM accounts WHERE email = ? LIMIT 1")
+        .bind(email).first<{ id: string; email: string; full_name: string; organization: string | null; status: string; tier: PortalAccountTier }>();
+
+  if (transaction.intent === "login" && !account) return redirect("/register?notice=account_required");
+  if (account?.status === "suspended") return page("This account is suspended. Contact IndraStra support.", 403);
+
+  const timestamp = new Date().toISOString();
+  if (!account) {
+    if (transaction.intent !== "register" || !transaction.full_name || !transaction.access_purpose ||
+        !transaction.terms_version || !transaction.terms_accepted_at) return redirect("/register?notice=registration_required");
+    const accountId = crypto.randomUUID();
+    await env.DB.prepare(
+      `INSERT INTO accounts
+       (id, email, full_name, organization, access_purpose, status, tier, terms_version, terms_accepted_at, created_at, updated_at, verified_at)
+       VALUES (?, ?, ?, ?, ?, 'active', 'community', ?, ?, ?, ?, ?)`,
+    ).bind(
+      accountId, email, transaction.full_name, transaction.organization, transaction.access_purpose,
+      transaction.terms_version, transaction.terms_accepted_at, timestamp, timestamp, timestamp,
+    ).run();
+    account = { id: accountId, email, full_name: transaction.full_name, organization: transaction.organization, status: "active", tier: "community" };
+    await env.DB.prepare(
+      "INSERT INTO google_identities (google_sub, account_id, email_at_link, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)",
+    ).bind(claims.sub!, accountId, email, timestamp, timestamp).run();
+    await env.DB.prepare(
+      "INSERT INTO account_events (account_id, event_type, metadata_json, created_at) VALUES (?, 'account_registered_google', '{}', ?)",
+    ).bind(accountId, timestamp).run();
+  } else {
+    if (account.email.toLowerCase() !== email) return page("The Google account email does not match the linked IndraStra account.", 403);
+    const existingIdentity = await env.DB.prepare("SELECT account_id FROM google_identities WHERE google_sub = ? LIMIT 1")
+      .bind(claims.sub!).first<{ account_id: string }>();
+    if (existingIdentity && existingIdentity.account_id !== account.id) return page("This Google identity is already linked to another account.", 409);
+    if (!existingIdentity) {
+      await env.DB.prepare(
+        "INSERT INTO google_identities (google_sub, account_id, email_at_link, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)",
+      ).bind(claims.sub!, account.id, email, timestamp, timestamp).run();
+    } else {
+      await env.DB.prepare("UPDATE google_identities SET last_login_at = ? WHERE google_sub = ?")
+        .bind(timestamp, claims.sub!).run();
+    }
+    if (account.status === "pending_verification") {
+      await env.DB.prepare("UPDATE accounts SET status = 'active', verified_at = ?, updated_at = ? WHERE id = ? AND status = 'pending_verification'")
+        .bind(timestamp, timestamp, account.id).run();
+      account.status = "active";
+    }
+    await env.DB.prepare(
+      "INSERT INTO account_events (account_id, event_type, metadata_json, created_at) VALUES (?, 'google_sign_in_completed', '{}', ?)",
+    ).bind(account.id, timestamp).run();
+  }
+
+  if (account.status !== "active") return page("This account is not active. Contact IndraStra support.", 403);
+  return redirect("/dashboard", await createSession(env, account.id));
+}
+
+type PortalAccountTier = "community" | "institutional" | "partner";
