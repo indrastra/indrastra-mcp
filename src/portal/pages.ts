@@ -65,7 +65,7 @@ export function registerPage(env: Env, message?: string, isError = false): strin
 }
 
 export function loginPage(env: Env, message?: string, isError = false): string {
-  const emailReady = Boolean(env.ZEPTOMAIL_API_KEY);
+  const emailReady = Boolean(env.CPAAS_API_KEY ?? env.ZEPTOMAIL_API_KEY);
   const notice = [
     !emailReady ? '<div class="message error">Sign-in is temporarily unavailable while transactional email is being configured.</div>' : "",
     message ? `<div class="message ${isError ? "error" : ""}">${escapeHtml(message)}</div>` : "",
