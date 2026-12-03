@@ -1,12 +1,13 @@
 import type { Env } from "../utils/env";
 import { createSession } from "./auth";
-import { escapeHtml, randomToken, sha256 } from "./security";
+import { escapeHtml, randomToken, readCookie, sha256 } from "./security";
 
 const GOOGLE_AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const GOOGLE_JWKS_ENDPOINT = "https://www.googleapis.com/oauth2/v3/certs";
 const GOOGLE_ISSUERS = new Set(["https://accounts.google.com", "accounts.google.com"]);
 const TRANSACTION_TTL_MS = 10 * 60 * 1000;
+const TRANSACTION_COOKIE = "__Host-indrastra_mcp_oauth_tx";
 
 type GoogleClaims = {
   iss?: string;
@@ -18,6 +19,7 @@ type GoogleClaims = {
   nonce?: string;
   email?: string;
   email_verified?: boolean;
+  hd?: string;
   name?: string;
 };
 
@@ -31,6 +33,7 @@ type OAuthTransaction = {
   terms_version: string | null;
   terms_accepted_at: string | null;
   expires_at: string;
+  browser_binding_hash: string;
 };
 
 let jwksCache: { expiresAt: number; keys: JsonWebKey[] } | null = null;
@@ -197,16 +200,17 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
     }
 
     const state = randomToken(32);
+    const browserBinding = randomToken(32);
     const nonce = randomToken(32);
     const verifier = randomToken(48);
     const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
     const now = new Date();
     await env.DB.prepare(
       `INSERT INTO google_oauth_transactions
-       (state_hash, nonce, code_verifier, intent, full_name, organization, access_purpose, terms_version, terms_accepted_at, created_at, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (state_hash, browser_binding_hash, nonce, code_verifier, intent, full_name, organization, access_purpose, terms_version, terms_accepted_at, created_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
-      await sha256(state), nonce, verifier, intent, fullName, organization, purpose, termsVersion, termsAcceptedAt,
+      await sha256(state), await sha256(browserBinding), nonce, verifier, intent, fullName, organization, purpose, termsVersion, termsAcceptedAt,
       now.toISOString(), new Date(now.getTime() + TRANSACTION_TTL_MS).toISOString(),
     ).run();
 
@@ -222,7 +226,7 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
       code_challenge_method: "S256",
       prompt: "select_account",
     }).toString();
-    return redirect(authUrl.toString());
+    return redirect(authUrl.toString(), `${TRANSACTION_COOKIE}=${encodeURIComponent(browserBinding)}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
   }
 
   if (request.method !== "GET") return new Response("Method not allowed", { status: 405, headers: { Allow: "GET" } });
@@ -232,14 +236,17 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
     return page("Google sign-in was cancelled or the authorization response was invalid.", 400);
   }
 
+  const browserBinding = readCookie(request, TRANSACTION_COOKIE);
+  if (!browserBinding) return page("This sign-in response must be completed in the browser that started it. Please try again.", 400, true);
   const transaction = await env.DB.prepare(
-    "SELECT nonce, code_verifier, intent, full_name, organization, access_purpose, terms_version, terms_accepted_at, expires_at FROM google_oauth_transactions WHERE state_hash = ? LIMIT 1",
+    "SELECT nonce, code_verifier, intent, full_name, organization, access_purpose, terms_version, terms_accepted_at, expires_at, browser_binding_hash FROM google_oauth_transactions WHERE state_hash = ? LIMIT 1",
   ).bind(await sha256(state)).first<OAuthTransaction>();
   const now = new Date().toISOString();
-  if (!transaction || transaction.expires_at <= now) return page("The sign-in session expired. Please start again.", 400);
+  if (!transaction || transaction.expires_at <= now) return page("The sign-in session expired. Please start again.", 400, true);
+  if (transaction.browser_binding_hash !== await sha256(browserBinding)) return page("This sign-in response must be completed in the browser that started it. Please try again.", 400, true);
   const consumed = await env.DB.prepare("DELETE FROM google_oauth_transactions WHERE state_hash = ? AND expires_at > ?")
     .bind(await sha256(state), now).run();
-  if ((consumed.meta?.changes ?? 0) !== 1) return page("This sign-in response has already been used.", 400);
+  if ((consumed.meta?.changes ?? 0) !== 1) return page("This sign-in response has already been used.", 400, true);
 
   let tokenResponse: Response;
   try {
