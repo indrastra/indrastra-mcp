@@ -23,7 +23,7 @@ Configure these repository or staging-environment secrets:
 - `CF_API_TOKEN`: Cloudflare API token with Worker deployment and D1 migration permissions scoped appropriately.
 - `CF_ACCOUNT_ID`: Cloudflare account ID.
 
-The workflow runs dependency installation, dependency audit, Wrangler type generation, TypeScript, Vitest and SQLite migration validation; pauses the six-hour Cron during deployment; applies pending migrations to staging; deploys the Worker; runs live MCP, portal, bearer-token and daily-quota acceptance; and restores the six-hour Cron only after a compatible Worker deployment succeeds. It waits for Cron removal to propagate and active harvests to drain before applying schema migrations; if the Worker deployment and one retry both fail after migration, Cron remains paused for manual recovery.
+The workflow runs dependency installation, dependency audit, Wrangler type generation, TypeScript, Vitest and SQLite migration validation; pauses the six-hour Cron during deployment; applies pending migrations to staging; deploys the Worker; runs live MCP, portal, bearer-token and daily-quota acceptance; and restores the six-hour Cron only after a compatible Worker deployment succeeds. It waits for Cron removal to propagate and active harvests to drain before applying schema migrations; if the Worker deployment and one retry both fail after migration, Cron remains paused for manual recovery. The restore step now retries and verifies the schedule with a follow-up GET instead of trusting only the PUT response.
 
 Staging observability is enabled with query-string redaction. Application logs do not include bearer tokens, session credentials, email action tokens or client IP addresses.
 
@@ -50,7 +50,9 @@ Current D1 state:
 - D1 migrations `0001` through `0005` applied to staging only.
 - Portal test accounts, API tokens and usage records: zero after automated cleanup.
 
-The 2 December 12:00 UTC Blogger and OAI-PMH runs exceeded the previous 1 MB response cap. The Worker now uses adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response budget. The 2 December 18:00 UTC run succeeded after the response-budget changes: Blogger processed 360 records (350 added), Wiki processed 10 records (10 updated), and OAI-PMH checked 58 overlapping identifiers (0 changes). Cloudflare telemetry confirms that the 3 December 00:00 UTC Cron event did execute (Worker event at 00:00:33 UTC, outcome `ok`), but the dispatcher skipped every source because each prior `last_success_at` was 26–30 seconds short of the strict six-hour interval. This was Cron scheduling jitter, not a missing Worker trigger. The dispatcher now allows a bounded 60-second early grace, with regression tests for the exact timing. The next scheduled execution is 06:00 UTC (11:30 IST) and will verify the fix.
+The 2 December 12:00 UTC Blogger and OAI-PMH runs exceeded the previous 1 MB response cap. The Worker now uses adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response budget. The first safe staging deployment (GitHub Actions run `47030500139`) completed successfully at 04:04 UTC, deployed Worker version 57, and passed MCP protocol, all-five-tool, portal-route, bearer-authentication, daily-quota and OAI-overlap acceptance. The workflow's Cron PUT reported success, but a subsequent GET still returned an empty schedule; the six-hour trigger was restored manually and confirmed by GET at 04:09 UTC. The deployment workflow now verifies restoration by polling GET and retries the PUT if necessary. A later queued deployment will validate the updated workflow.
+
+The 2 December 18:00 UTC run succeeded after the response-budget changes: Blogger processed 360 records (350 added), Wiki processed 10 records (10 updated), and OAI-PMH checked 58 overlapping identifiers (0 changes). Cloudflare telemetry confirms that the 3 December 00:00 UTC Cron event did execute (Worker event at 00:00:33 UTC, outcome `ok`), but the dispatcher skipped every source because each prior `last_success_at` was 26–30 seconds short of the strict six-hour interval. This was Cron scheduling jitter, not a missing Worker trigger. The dispatcher now allows a bounded 60-second early grace, with regression tests for the exact timing. The next scheduled execution is 06:00 UTC (11:30 IST) and will verify the fix.
 
 ## Live staging acceptance
 
@@ -68,7 +70,9 @@ The 2 December 12:00 UTC Blogger and OAI-PMH runs exceeded the previous 1 MB res
 - [x] Migrations 0004 and 0005 apply successfully to staging and preserve existing ingestion data.
 - [ ] Actual registration, verification and sign-in email delivery (blocked on ZeptoMail Agent and API secret).
 - [x] 2 December 18:00 UTC scheduled harvest recovered after the response-budget changes.
-- [ ] Investigate the missing 3 December 00:00 UTC scheduled harvest trigger and verify the next six-hour execution.
+- [x] Diagnose the 3 December 00:00 UTC Cron event: Cloudflare executed it successfully, but strict interval checks skipped all sources 26–30 seconds early.
+- [x] Add a bounded 60-second early grace and regression tests.
+- [ ] Verify the next scheduled execution at 06:00 UTC (11:30 IST).
 - [ ] Live repeat-harvest idempotency across subsequent scheduled runs.
 - [ ] Independent third-party AI-client integration beyond MCP Inspector.
 
