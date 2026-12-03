@@ -42,15 +42,15 @@
         "DEPLOYMENT_STAGE": "staging",
         "TERMS_URL": "https://www.indrastra.com/p/legal-kit-copyright-indrastra-global.html",
         "PRIVACY_URL": "https://www.indrastra.com/p/privacy-policy.html",
-        "ZEPTOMAIL_FROM_EMAIL": "noreply.mcp@notify.indrastra.net",
-        "ZEPTOMAIL_FROM_NAME": "IndraStra MCP",
+        "CPAAS_FROM_EMAIL": "noreply.mcp@notify.indrastra.net",
+        "CPAAS_FROM_NAME": "IndraStra MCP",
         "PORTAL_TERMS_VERSION": "legal-kit-current",
         "MCP_AUTH_REQUIRED": "true",
         "APP_BASE_URL": "https://indrastra-mcp-staging.indrastra1.workers.dev",
         "COMMUNITY_DAILY_QUOTA": "10000",
         "INSTITUTIONAL_DAILY_QUOTA": "100000",
         "PARTNER_DAILY_QUOTA": "500000",
-        "ZEPTOMAIL_API_URL": "https://cpaas.zoho.com/v1.1/email"
+        "CPAAS_API_URL": "https://cpaas.zoho.com/v1.1/email"
       },
       "d1_databases": [
         {
@@ -128,15 +128,15 @@
         "DEPLOYMENT_STAGE": "production",
         "TERMS_URL": "https://www.indrastra.com/p/legal-kit-copyright-indrastra-global.html",
         "PRIVACY_URL": "https://www.indrastra.com/p/privacy-policy.html",
-        "ZEPTOMAIL_FROM_EMAIL": "mcp@indrastra.com",
-        "ZEPTOMAIL_FROM_NAME": "IndraStra MCP",
+        "CPAAS_FROM_EMAIL": "mcp@indrastra.com",
+        "CPAAS_FROM_NAME": "IndraStra MCP",
         "PORTAL_TERMS_VERSION": "legal-kit-current",
         "MCP_AUTH_REQUIRED": "true",
         "APP_BASE_URL": "https://mcp.indrastra.com",
         "COMMUNITY_DAILY_QUOTA": "10000",
         "INSTITUTIONAL_DAILY_QUOTA": "100000",
         "PARTNER_DAILY_QUOTA": "500000",
-        "ZEPTOMAIL_API_URL": "https://cpaas.zoho.com/v1.1/email"
+        "CPAAS_API_URL": "https://cpaas.zoho.com/v1.1/email"
       },
       "d1_databases": [
         {
