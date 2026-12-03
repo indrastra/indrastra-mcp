@@ -41,7 +41,7 @@ The initial 450-record Blogger harvest and 59-record OAI-PMH inspection are hist
 Current D1 state:
 
 - `articles`: 3,610 records.
-- `articles_fts`: 3,610 rows.
+- `articles_fts_docsize`: 3,610 indexed documents.
 - Blogger Atom: 3,600 records.
 - Blogger historical backfill remains in progress. The preserved checkpoint is `start-index=3601&max-results=50`; an earlier source observation reported approximately 5,216 posts. The difference suggests roughly 1,616 potential records remain, subject to feed changes and deduplication. The six-hour schedule will continue bounded backfill batches after the response-size fix is verified.
 - Wiki@IndraStra: 10 records.
