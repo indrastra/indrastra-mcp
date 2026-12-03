@@ -22,11 +22,11 @@ export class PortalEmailDeliveryError extends Error {
 function safeProviderDetail(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
   return value
-    .replace(/[\\r\\n\\t]+/g, " ")
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email]")
-    .replace(/https?:\\/\\/\\S+/gi, "[url]")
-    .replace(/(?:Zoho-enczapikey|Bearer)\\s+\\S+/gi, "[credential]")
-    .replace(/\\b[A-Za-z0-9_-]{32,}\\b/g, "[redacted]")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+    .replace(/https?:\/\/\S+/gi, "[url]")
+    .replace(/(?:Zoho-enczapikey|Bearer)\s+\S+/gi, "[credential]")
+    .replace(/\b[A-Za-z0-9_-]{32,}\b/g, "[redacted]")
     .slice(0, 240);
 }
 
