@@ -15,22 +15,22 @@ import {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("ZeptoMail integration", () => {
+describe("Zoho cPaaS integration", () => {
   it("sends transactional email using the agent API key without logging the recipient", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ message: "OK" }), { status: 200 }),
     );
     const env = {
-      ZEPTOMAIL_API_KEY: "test-api-key",
-      ZEPTOMAIL_FROM_EMAIL: "mcp@indrastra.com",
-      ZEPTOMAIL_FROM_NAME: "IndraStra MCP",
+      CPAAS_API_KEY: "test-api-key",
+      CPAAS_FROM_EMAIL: "mcp@indrastra.com",
+      CPAAS_FROM_NAME: "IndraStra MCP",
     } as unknown as Env;
 
     await sendPortalEmail(env, "person@example.org", "Verify", "<p>Verify</p>", "Verify");
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://api.zeptomail.com/v1.1/email");
+    expect(url).toBe("https://cpaas.zoho.com/v1.1/email");
     expect((init?.headers as Record<string, string>).Authorization).toBe("Zoho-enczapikey test-api-key");
     const payload = JSON.parse(String(init?.body));
     expect(payload.from.address).toBe("mcp@indrastra.com");
@@ -38,24 +38,24 @@ describe("ZeptoMail integration", () => {
     expect(payload.subject).toBe("Verify");
   });
 
-  it("supports the configured regional ZeptoMail endpoint", async () => {
+  it("supports the configured regional Zoho cPaaS endpoint", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     await sendPortalEmail({
-      ZEPTOMAIL_API_KEY: "test-api-key",
-      ZEPTOMAIL_API_URL: "https://api.zeptomail.in/v1.1/email",
+      CPAAS_API_KEY: "test-api-key",
+      CPAAS_API_URL: "https://cpaas.zoho.com/v1.1/email",
     } as Env, "person@example.org", "Verify", "", "");
-    expect(fetchMock.mock.calls[0][0]).toBe("https://api.zeptomail.in/v1.1/email");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.cpaas.in/v1.1/email");
   });
 
   it("rejects unapproved or non-HTTPS email endpoints", async () => {
     await expect(sendPortalEmail({
-      ZEPTOMAIL_API_KEY: "test-api-key",
-      ZEPTOMAIL_API_URL: "https://attacker.example/v1.1/email",
+      CPAAS_API_KEY: "test-api-key",
+      CPAAS_API_URL: "https://attacker.example/v1.1/email",
     } as Env, "person@example.org", "Verify", "", ""))
-      .rejects.toThrow("Invalid ZeptoMail API endpoint configuration.");
+      .rejects.toThrow("Invalid Zoho cPaaS API endpoint configuration.");
   });
 
-  it("fails closed when the ZeptoMail secret is missing", async () => {
+  it("fails closed when the Zoho cPaaS secret is missing", async () => {
     await expect(sendPortalEmail({} as Env, "person@example.org", "Verify", "", ""))
       .rejects.toBeInstanceOf(PortalEmailNotConfiguredError);
   });
@@ -65,7 +65,7 @@ describe("ZeptoMail integration", () => {
       .mockResolvedValueOnce(new Response("temporary failure", { status: 503 }))
       .mockResolvedValueOnce(new Response("accepted", { status: 200 }));
     await sendPortalEmail({
-      ZEPTOMAIL_API_KEY: "test-api-key",
+      CPAAS_API_KEY: "test-api-key",
     } as Env, "person@example.org", "Verify", "<p>Verify</p>", "Verify");
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const first = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
@@ -81,7 +81,7 @@ describe("ZeptoMail integration", () => {
     const fetchMock = vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response(brokenBody, { status: 503 }))
       .mockResolvedValueOnce(new Response("accepted", { status: 200 }));
-    await sendPortalEmail({ ZEPTOMAIL_API_KEY: "test-api-key" } as Env,
+    await sendPortalEmail({ CPAAS_API_KEY: "test-api-key" } as Env,
       "person@example.org", "Verify", "<p>Verify</p>", "Verify");
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).idempotency_key)
@@ -93,7 +93,7 @@ describe("ZeptoMail integration", () => {
       .mockResolvedValueOnce(new Response("temporary failure", { status: 503 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ code: "TM_7001", message: "Duplicate idempotency key" }), { status: 409 }));
     await expect(sendPortalEmail({
-      ZEPTOMAIL_API_KEY: "test-api-key",
+      CPAAS_API_KEY: "test-api-key",
     } as Env, "person@example.org", "Verify", "<p>Verify</p>", "Verify")).resolves.toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -104,7 +104,7 @@ describe("ZeptoMail integration", () => {
       headers: { location: "https://attacker.example/collect" },
     }));
     await expect(sendPortalEmail({
-      ZEPTOMAIL_API_KEY: "test-api-key",
+      CPAAS_API_KEY: "test-api-key",
     } as Env, "person@example.org", "Verify", "", ""))
       .rejects.toBeInstanceOf(PortalEmailDeliveryError);
     expect(fetchMock.mock.calls[0][1]?.redirect).toBe("manual");
@@ -118,7 +118,7 @@ describe("ZeptoMail integration", () => {
     let caught: unknown;
     try {
       await sendPortalEmail(
-        { ZEPTOMAIL_API_KEY: "test-secret" } as Env,
+        { CPAAS_API_KEY: "test-secret" } as Env,
         "person@example.org",
         "Verify",
         "",
@@ -139,7 +139,7 @@ describe("ZeptoMail integration", () => {
     expect(deliveryError.providerMessage).not.toContain("abcdefghijklmnopqrstuvwxyz0123456789");
   });
 
-  it("extracts ZeptoMail errors nested under data", async () => {
+  it("extracts Zoho cPaaS errors nested under data", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response(JSON.stringify({
         data: { error_code: "TM_3004", message: "Invalid sender configuration" },
@@ -155,7 +155,7 @@ describe("ZeptoMail integration", () => {
       }), { status: 500 }));
     let caught: unknown;
     try {
-      await sendPortalEmail({ ZEPTOMAIL_API_KEY: "test" } as Env,
+      await sendPortalEmail({ CPAAS_API_KEY: "test" } as Env,
         "person@example.org", "Verify", "", "");
     } catch (error) {
       caught = error;
@@ -175,7 +175,7 @@ describe("ZeptoMail integration", () => {
       .mockResolvedValueOnce(new Response("<html>upstream failure for person@example.org</html>", { status: 500 }));
     let caught: unknown;
     try {
-      await sendPortalEmail({ ZEPTOMAIL_API_KEY: "test" } as Env,
+      await sendPortalEmail({ CPAAS_API_KEY: "test" } as Env,
         "person@example.org", "Verify", "", "");
     } catch (error) {
       caught = error;
@@ -197,7 +197,7 @@ describe("ZeptoMail integration", () => {
       }), { status: 500 }));
     let caught: unknown;
     try {
-      await sendPortalEmail({ ZEPTOMAIL_API_KEY: "test" } as Env,
+      await sendPortalEmail({ CPAAS_API_KEY: "test" } as Env,
         "person@example.org", "Verify", "", "");
     } catch (error) {
       caught = error;
