@@ -59,10 +59,10 @@ function providerErrorDetails(body: string): { code: string | null; message: str
     ].find((item): item is string => typeof item === "string");
     return {
       code: code === undefined ? null : String(code).slice(0, 80),
-      message: safeProviderDetail(message),
+      message: safeProviderDetail(message) ?? safeProviderDetail(body),
     };
   } catch {
-    return { code: null, message: null };
+    return { code: null, message: safeProviderDetail(body) };
   }
 }
 
