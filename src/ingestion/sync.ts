@@ -379,6 +379,16 @@ async function getRegistryIngestionWatermark(env: Env, sourceType: "atom" | "rss
   return legacy?.last_success_at ?? null;
 }
 
+async function getRegistryScanStartedAt(env: Env, sourceType: "atom" | "rss", sourceId: string): Promise<string | null> {
+  try {
+    const row = await env.DB.prepare("SELECT ingestion_scan_started_at FROM harvest_state WHERE source = ? AND source_id = ?")
+      .bind(sourceType, sourceId).first<{ ingestion_scan_started_at: string | null }>();
+    return row?.ingestion_scan_started_at ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function setRegistryCheckpoint(env: Env, sourceType: "atom" | "rss", sourceId: string, checkpoint: string | null): Promise<void> {
   const now = new Date().toISOString();
   await env.DB.prepare("INSERT INTO harvest_state (source, source_id, checkpoint, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET checkpoint = excluded.checkpoint, updated_at = excluded.updated_at")
@@ -386,9 +396,9 @@ export async function setRegistryCheckpoint(env: Env, sourceType: "atom" | "rss"
 }
 
 export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType: "atom" | "rss", endpointUrl: string, contentType: string): Promise<{ seen: number; added: number; updated: number; unchanged: number; pages: number; checkpoint: string | null }> {
-  const ingestionWatermark = new Date().toISOString();
+  const runStartedAt = new Date().toISOString();
   const run = await env.DB.prepare("INSERT INTO harvest_runs (source, source_id, started_at, status) VALUES (?, ?, ?, 'running')")
-    .bind(sourceType, sourceId, ingestionWatermark).run();
+    .bind(sourceType, sourceId, runStartedAt).run();
   const runId = Number(run.meta.last_row_id);
   const counts: Counts = { seen: 0, added: 0, updated: 0, unchanged: 0 };
   const visited = new Set<string>();
@@ -398,8 +408,22 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
     const previous = sourceType === "atom"
       ? await getRegistryCheckpoint(env, sourceType, sourceId)
       : null;
+    const isBlogger = sourceId === "indrastra-blog" && sourceType === "atom";
+    const storedScanStartedAt = isBlogger
+      ? await getRegistryScanStartedAt(env, sourceType, sourceId)
+      : null;
+    const ingestionScanStartedAt = isBlogger
+      ? (previous === ARCHIVE_COMPLETE
+          ? runStartedAt
+          : storedScanStartedAt ?? await getRegistryIngestionWatermark(env, sourceType, sourceId) ?? runStartedAt)
+      : null;
+    if (isBlogger && ingestionScanStartedAt) {
+      await env.DB.prepare(
+        "INSERT INTO harvest_state (source, source_id, ingestion_scan_started_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET ingestion_scan_started_at = excluded.ingestion_scan_started_at, updated_at = excluded.updated_at",
+      ).bind(sourceType, sourceId, ingestionScanStartedAt, runStartedAt).run();
+    }
     let firstPageUrl = endpointUrl;
-    const incrementalBlogger = sourceId === "indrastra-blog" && sourceType === "atom" && previous === ARCHIVE_COMPLETE;
+    const incrementalBlogger = isBlogger && previous === ARCHIVE_COMPLETE;
     if (incrementalBlogger) {
       const previousWatermark = await getRegistryIngestionWatermark(env, sourceType, sourceId);
       if (previousWatermark) {
@@ -455,8 +479,17 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
     const now = new Date().toISOString();
     await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status=?, records_seen=?, records_added=?, records_updated=? WHERE id=?")
       .bind(now, status, counts.seen, counts.added, counts.updated, runId).run();
-    await env.DB.prepare("INSERT INTO harvest_state (source, source_id, last_success_at, updated_at, ingestion_watermark) VALUES (?, ?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET last_success_at=excluded.last_success_at, updated_at=excluded.updated_at, ingestion_watermark=CASE WHEN excluded.ingestion_watermark IS NULL THEN harvest_state.ingestion_watermark WHEN harvest_state.ingestion_watermark IS NULL OR excluded.ingestion_watermark > harvest_state.ingestion_watermark THEN excluded.ingestion_watermark ELSE harvest_state.ingestion_watermark END")
-      .bind(sourceType, sourceId, now, now, sourceId === "indrastra-blog" && sourceType === "atom" ? ingestionWatermark : null).run();
+    const bloggerScanComplete = isBlogger && checkpoint === ARCHIVE_COMPLETE;
+    await env.DB.prepare(
+      "INSERT INTO harvest_state (source, source_id, last_success_at, updated_at, ingestion_watermark, ingestion_scan_started_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET last_success_at=excluded.last_success_at, updated_at=excluded.updated_at, ingestion_watermark=CASE WHEN excluded.ingestion_watermark IS NULL THEN harvest_state.ingestion_watermark ELSE excluded.ingestion_watermark END, ingestion_scan_started_at=excluded.ingestion_scan_started_at",
+    ).bind(
+      sourceType,
+      sourceId,
+      now,
+      now,
+      bloggerScanComplete ? ingestionScanStartedAt : null,
+      isBlogger && !bloggerScanComplete ? ingestionScanStartedAt : null,
+    ).run();
     return { ...counts, pages, checkpoint: checkpoint === ARCHIVE_COMPLETE ? null : checkpoint };
   } catch (error) {
     await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status='failed', records_seen=?, records_added=?, records_updated=?, error_message=? WHERE id=?")
