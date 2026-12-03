@@ -35,6 +35,44 @@ type OAuthTransaction = {
 
 let jwksCache: { expiresAt: number; keys: JsonWebKey[] } | null = null;
 
+async function readBoundedForm(request: Request, maxBytes = 8192): Promise<FormData | null> {
+  if (!request.body) return null;
+  const declaredLength = Number(request.headers.get("Content-Length") ?? "0");
+  if (declaredLength > maxBytes) return null;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  const headers = new Headers(request.headers);
+  headers.delete("Content-Length");
+  try {
+    return await new Request(request.url, { method: "POST", headers, body }).formData();
+  } catch {
+    return null;
+  }
+}
+
 function page(message: string, status = 400): Response {
   const safe = escapeHtml(message);
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Google sign-in · IndraStra MCP</title><body style="font:16px/1.5 system-ui;max-width:640px;margin:48px auto;padding:0 18px;background:#efefef;color:#172033"><h1>Sign-in unavailable</h1><p>${safe}</p><p><a href="/login">Try again</a> · <a href="/register">Register</a></p></body></html>`, {
@@ -74,18 +112,25 @@ async function verifyGoogleIdToken(idToken: string, clientId: string, expectedNo
   if (parts.length !== 3) throw new Error("Malformed Google ID token.");
   const header = parseJwtPart<{ alg?: string; kid?: string }>(parts[0]);
   if (header.alg !== "RS256" || !header.kid) throw new Error("Unsupported Google ID token signature.");
-  if (!jwksCache || jwksCache.expiresAt < Date.now()) {
-    const response = await fetch(GOOGLE_JWKS_ENDPOINT, { headers: { Accept: "application/json" } });
-    if (!response.ok) throw new Error("Unable to retrieve Google's signing keys.");
+  const refreshJwks = async (): Promise<void> => {
+    const response = await fetch(GOOGLE_JWKS_ENDPOINT, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok || !response.headers.get("Content-Type")?.toLowerCase().includes("application/json")) {
+      throw new Error("Unable to retrieve Google's signing keys.");
+    }
     const payload = await response.json() as { keys?: JsonWebKey[] };
     if (!Array.isArray(payload.keys)) throw new Error("Google signing keys are unavailable.");
     jwksCache = { keys: payload.keys, expiresAt: Date.now() + 60 * 60 * 1000 };
-  }
-  const jwk = jwksCache.keys.find((key) => (key as JsonWebKey & { kid?: string }).kid === header.kid);
+  };
+  if (!jwksCache || jwksCache.expiresAt < Date.now()) await refreshJwks();
+  let jwk = jwksCache!.keys.find((key) => (key as JsonWebKey & { kid?: string }).kid === header.kid);
   if (!jwk) {
-    jwksCache = null;
-    throw new Error("Google signing key was not found.");
+    await refreshJwks();
+    jwk = jwksCache!.keys.find((key) => (key as JsonWebKey & { kid?: string }).kid === header.kid);
   }
+  if (!jwk) throw new Error("Google signing key was not found.");
   const publicKey = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const signature = Uint8Array.from(decodePart(parts[2]), (char) => char.charCodeAt(0));
   const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", publicKey, signature, new TextEncoder().encode(parts[0] + "." + parts[1]));
@@ -121,13 +166,16 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
     let termsVersion: string | null = null;
     let termsAcceptedAt: string | null = null;
     if (request.method === "POST") {
-      const declaredLength = Number(request.headers.get("Content-Length") ?? "0");
-      if (declaredLength > 8192) return page("The registration form is too large.", 413);
       const contentType = request.headers.get("Content-Type") ?? "";
       if (!contentType.toLowerCase().includes("application/x-www-form-urlencoded") && !contentType.toLowerCase().includes("multipart/form-data")) return page("Unsupported registration form format.", 415);
       const origin = request.headers.get("Origin");
-      if (!origin || new URL(origin).origin !== url.origin) return page("Request origin could not be verified.", 403);
-      const form = await request.formData();
+      try {
+        if (!origin || new URL(origin).origin !== url.origin) return page("Request origin could not be verified.", 403);
+      } catch {
+        return page("Request origin could not be verified.", 403);
+      }
+      const form = await readBoundedForm(request);
+      if (!form) return page("The registration form is invalid or too large.", 413);
       intent = "register";
       fullName = String(form.get("full_name") ?? "").trim().slice(0, 120);
       organization = String(form.get("organization") ?? "").trim().slice(0, 160) || null;
@@ -139,6 +187,13 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
       termsAcceptedAt = new Date().toISOString();
     } else if (intent !== "register") {
       intent = "login";
+    }
+
+    const ipAddress = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    const ipLimiter = intent === "register" ? env.REGISTRATION_RATE_LIMITER : env.EMAIL_RATE_LIMITER;
+    if (ipLimiter) {
+      const allowed = await ipLimiter.limit({ key: `google-oauth-start:${await sha256(ipAddress)}` });
+      if (!allowed.success) return page("Too many authentication attempts. Wait one minute and try again.", 429);
     }
 
     const state = randomToken(32);
@@ -186,20 +241,33 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
     .bind(await sha256(state), now).run();
   if ((consumed.meta?.changes ?? 0) !== 1) return page("This sign-in response has already been used.", 400);
 
-  const tokenResponse = await fetch(GOOGLE_TOKEN_ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-    body: new URLSearchParams({
-      code,
-      client_id: env.GOOGLE_CLIENT_ID,
-      client_secret: env.GOOGLE_CLIENT_SECRET,
-      redirect_uri: getRedirectUri(request, env),
-      grant_type: "authorization_code",
-      code_verifier: transaction.code_verifier,
-    }),
-  });
-  if (!tokenResponse.ok) return page("Google could not complete sign-in. Please try again.", 401);
-  const tokenPayload = await tokenResponse.json() as { id_token?: string };
+  let tokenResponse: Response;
+  try {
+    tokenResponse = await fetch(GOOGLE_TOKEN_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+      body: new URLSearchParams({
+        code,
+        client_id: env.GOOGLE_CLIENT_ID,
+        client_secret: env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: getRedirectUri(request, env),
+        grant_type: "authorization_code",
+        code_verifier: transaction.code_verifier,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    return page("Google could not complete sign-in. Please try again.", 502);
+  }
+  if (!tokenResponse.ok || !tokenResponse.headers.get("Content-Type")?.toLowerCase().includes("application/json")) {
+    return page("Google could not complete sign-in. Please try again.", 401);
+  }
+  let tokenPayload: { id_token?: string };
+  try {
+    tokenPayload = await tokenResponse.json() as { id_token?: string };
+  } catch {
+    return page("Google returned an invalid sign-in response. Please try again.", 502);
+  }
   if (!tokenPayload.id_token) return page("Google did not return a verified identity token.", 401);
 
   let claims: GoogleClaims;
