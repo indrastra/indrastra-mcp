@@ -76,11 +76,11 @@ async function readBoundedForm(request: Request, maxBytes = 8192): Promise<FormD
   }
 }
 
-function page(message: string, status = 400): Response {
+function page(message: string, status = 400, clearTransaction = false): Response {
   const safe = escapeHtml(message);
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Google sign-in · IndraStra MCP</title><body style="font:16px/1.5 system-ui;max-width:640px;margin:48px auto;padding:0 18px;background:#efefef;color:#172033"><h1>Sign-in unavailable</h1><p>${safe}</p><p><a href="/login">Try again</a> · <a href="/register">Register</a></p></body></html>`, {
     status,
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'" },
+    headers: { ...(clearTransaction ? { "Set-Cookie": TRANSACTION_COOKIE + "=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax" } : {}), "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'" },
   });
 }
 
@@ -234,7 +234,7 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
   const state = url.searchParams.get("state") ?? "";
   const code = url.searchParams.get("code") ?? "";
   if (!state || !code || state.length > 160 || code.length > 4096 || url.searchParams.has("error")) {
-    return page("Google sign-in was cancelled or the authorization response was invalid.", 400);
+    return page("Google sign-in was cancelled or the authorization response was invalid.", 400, true);
   }
 
   const browserBinding = readCookie(request, TRANSACTION_COOKIE);
@@ -300,13 +300,13 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
   let account = linked ? await accountById(linked.account_id) : await accountByEmail();
   const domain = email.split("@")[1] ?? "";
   const googleControlsEmail = domain === "gmail.com" || domain === "googlemail.com" || Boolean(claims.hd && claims.hd.toLowerCase() === domain);
-  if (transaction.intent === "login" && !account) return redirect("/register?notice=account_required");
+  if (transaction.intent === "login" && !account) return redirect("/register?notice=account_required", undefined, true);
   if (account?.status === "suspended") return page("This account is suspended. Contact IndraStra support.", 403, true);
 
   const timestamp = new Date().toISOString();
   if (!account) {
     if (transaction.intent !== "register" || !transaction.full_name || !transaction.access_purpose ||
-        !transaction.terms_version || !transaction.terms_accepted_at) return redirect("/register?notice=registration_required");
+        !transaction.terms_version || !transaction.terms_accepted_at) return redirect("/register?notice=registration_required", undefined, true);
     const accountId = crypto.randomUUID();
     await env.DB.batch([
       env.DB.prepare("INSERT INTO accounts (id, email, full_name, organization, access_purpose, status, tier, terms_version, terms_accepted_at, created_at, updated_at, verified_at) VALUES (?, ?, ?, ?, ?, 'active', 'community', ?, ?, ?, ?, ?)")
@@ -321,7 +321,7 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
     if (!linked && !googleControlsEmail) return page("This Google account uses an address whose current ownership cannot be confirmed automatically. Contact IndraStra support to link your existing account.", 403, true);
     const existingIdentity = await env.DB.prepare("SELECT account_id FROM google_identities WHERE google_sub = ? LIMIT 1")
       .bind(claims.sub!).first<{ account_id: string }>();
-    if (existingIdentity && existingIdentity.account_id !== account.id) return page("This Google identity is already linked to another account.", 409);
+    if (existingIdentity && existingIdentity.account_id !== account.id) return page("This Google identity is already linked to another account.", 409, true);
     if (!existingIdentity) {
       await env.DB.batch([
         env.DB.prepare("INSERT INTO google_identities (google_sub, account_id, email_at_link, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)").bind(claims.sub!, account.id, email, timestamp, timestamp),
