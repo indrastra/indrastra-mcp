@@ -15,3 +15,5 @@ SET ingestion_watermark = COALESCE(
   last_success_at
 )
 WHERE source = 'atom' AND source_id = 'indrastra-blog';
+
+-- Applied before deploying the Worker version that reads this watermark.
