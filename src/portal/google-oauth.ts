@@ -152,6 +152,12 @@ async function verifyGoogleIdToken(idToken: string, clientId: string, expectedNo
   return claims;
 }
 
+export function googleControlsEmailAddress(email: string, hostedDomain?: string): boolean {
+  const domain = email.trim().toLowerCase().split("@")[1] ?? "";
+  return domain === "gmail.com" || domain === "googlemail.com" ||
+    Boolean(hostedDomain && hostedDomain.toLowerCase() === domain);
+}
+
 function getRedirectUri(request: Request, env: Env): string {
   return env.GOOGLE_REDIRECT_URI ?? `${baseUrl(request, env)}/auth/google/callback`;
 }
@@ -302,13 +308,15 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
   const accountByEmail = () => env.DB.prepare("SELECT id, email, full_name, organization, status, tier FROM accounts WHERE email = ? LIMIT 1")
     .bind(email).first<{ id: string; email: string; full_name: string; organization: string | null; status: string; tier: PortalAccountTier }>();
   let account = linked ? await accountById(linked.account_id) : await accountByEmail();
-  const domain = email.split("@")[1] ?? "";
-  const googleControlsEmail = domain === "gmail.com" || domain === "googlemail.com" || Boolean(claims.hd && claims.hd.toLowerCase() === domain);
+  const googleControlsEmail = googleControlsEmailAddress(email, claims.hd);
   if (transaction.intent === "login" && !account) return redirect("/register?notice=account_required", undefined, true);
   if (account?.status === "suspended") return page("This account is suspended. Contact IndraStra support.", 403, true);
 
   const timestamp = new Date().toISOString();
   if (!account) {
+    if (!googleControlsEmail) {
+      return page("This Google account uses an address whose current ownership cannot be confirmed automatically. Register with a Gmail or Google Workspace account, or contact IndraStra support.", 403, true);
+    }
     if (transaction.intent !== "register" || !transaction.full_name || !transaction.access_purpose ||
         !transaction.terms_version || !transaction.terms_accepted_at) return redirect("/register?notice=registration_required", undefined, true);
     const accountId = crypto.randomUUID();
