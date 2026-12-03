@@ -212,7 +212,7 @@ describe("registry response budgets", () => {
         "https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom", "article");
       const watermarkWrite = statements.find(({ sql }) => sql.includes("ingestion_watermark=CASE"));
       expect(watermarkWrite).toBeDefined();
-      expect(watermarkWrite?.sql).toContain("excluded.ingestion_watermark > harvest_state.ingestion_watermark");
+      expect(watermarkWrite?.sql).toContain("excluded.ingestion_watermark IS NULL THEN harvest_state.ingestion_watermark ELSE excluded.ingestion_watermark END");
       expect(watermarkWrite?.values).toContain("2026-12-03T00:00:00.000Z");
       expect(watermarkWrite?.values).toContain("2026-12-03T00:00:00.000Z");
       expect(fetchMock).toHaveBeenCalledTimes(1);
