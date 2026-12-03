@@ -12,7 +12,7 @@ export type RegistryHarvestResult = {
 
 const HARVEST_CONTROL_SOURCE = "control";
 const HARVEST_CONTROL_SOURCE_ID = "global";
-const HARVEST_LOCK_TTL_MS = 5 * 60 * 1000;
+const HARVEST_LOCK_TTL_MS = 60 * 60 * 1000;
 const HARVEST_CONTROL_INITIAL = JSON.stringify({
   paused: 0,
   lock_token: null,
