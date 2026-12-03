@@ -312,7 +312,7 @@ export async function fetchRegistryFeed(urlValue: string): Promise<string> {
   if (requestUrl.hostname === "www.indrastra.com" || requestUrl.hostname === "indrastra.com" || requestUrl.hostname === "www.blogger.com" || requestUrl.hostname === "blogger.com") {
     if (!requestUrl.searchParams.has("max-results")) requestUrl.searchParams.set("max-results", "50");
   }
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 6; attempt++) {
     const response = await fetchRegistryResponse(requestUrl.toString(), {
       headers: { Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9" },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -350,7 +350,7 @@ export async function fetchRegistryFeed(urlValue: string): Promise<string> {
       }
     }
     const pageSize = Number(requestUrl.searchParams.get("max-results") ?? requestUrl.searchParams.get("limit") ?? "10");
-    if (!Number.isFinite(pageSize) || pageSize <= 1 || attempt === 4) {
+    if (!Number.isFinite(pageSize) || pageSize <= 1 || attempt === 5) {
       throw new Error("Registry feed remains larger than the 1 MB response budget at the minimum page size.");
     }
     const smallerPageSize = Math.max(1, Math.floor(pageSize / 2));
