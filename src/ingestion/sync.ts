@@ -366,10 +366,10 @@ export async function getRegistryCheckpoint(env: Env, sourceType: "atom" | "rss"
   return row?.checkpoint ?? null;
 }
 
-async function getRegistryLastSuccess(env: Env, sourceType: "atom" | "rss", sourceId: string): Promise<string | null> {
-  const row = await env.DB.prepare("SELECT last_success_at FROM harvest_state WHERE source = ? AND source_id = ?")
-    .bind(sourceType, sourceId).first<{ last_success_at: string | null }>();
-  return row?.last_success_at ?? null;
+async function getRegistryIngestionWatermark(env: Env, sourceType: "atom" | "rss", sourceId: string): Promise<string | null> {
+  const row = await env.DB.prepare("SELECT ingestion_watermark FROM harvest_state WHERE source = ? AND source_id = ?")
+    .bind(sourceType, sourceId).first<{ ingestion_watermark: string | null }>();
+  return row?.ingestion_watermark ?? null;
 }
 
 export async function setRegistryCheckpoint(env: Env, sourceType: "atom" | "rss", sourceId: string, checkpoint: string | null): Promise<void> {
@@ -379,8 +379,9 @@ export async function setRegistryCheckpoint(env: Env, sourceType: "atom" | "rss"
 }
 
 export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType: "atom" | "rss", endpointUrl: string, contentType: string): Promise<{ seen: number; added: number; updated: number; unchanged: number; pages: number; checkpoint: string | null }> {
+  const ingestionWatermark = new Date().toISOString();
   const run = await env.DB.prepare("INSERT INTO harvest_runs (source, source_id, started_at, status) VALUES (?, ?, ?, 'running')")
-    .bind(sourceType, sourceId, new Date().toISOString()).run();
+    .bind(sourceType, sourceId, ingestionWatermark).run();
   const runId = Number(run.meta.last_row_id);
   const counts: Counts = { seen: 0, added: 0, updated: 0, unchanged: 0 };
   const visited = new Set<string>();
@@ -393,9 +394,9 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
     let firstPageUrl = endpointUrl;
     const incrementalBlogger = sourceId === "indrastra-blog" && sourceType === "atom" && previous === ARCHIVE_COMPLETE;
     if (incrementalBlogger) {
-      const lastSuccess = await getRegistryLastSuccess(env, sourceType, sourceId);
-      if (lastSuccess) {
-        const updatedSince = new Date(Date.parse(lastSuccess) - 60_000);
+      const previousWatermark = await getRegistryIngestionWatermark(env, sourceType, sourceId);
+      if (previousWatermark) {
+        const updatedSince = new Date(Date.parse(previousWatermark) - 60_000);
         if (!Number.isNaN(updatedSince.getTime())) {
           const url = validateRegistryEndpoint(endpointUrl);
           url.searchParams.set("updated-min", updatedSince.toISOString());
@@ -447,8 +448,8 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
     const now = new Date().toISOString();
     await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status=?, records_seen=?, records_added=?, records_updated=? WHERE id=?")
       .bind(now, status, counts.seen, counts.added, counts.updated, runId).run();
-    await env.DB.prepare("INSERT INTO harvest_state (source, source_id, last_success_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET last_success_at=excluded.last_success_at, updated_at=excluded.updated_at")
-      .bind(sourceType, sourceId, now, now).run();
+    await env.DB.prepare("INSERT INTO harvest_state (source, source_id, last_success_at, updated_at, ingestion_watermark) VALUES (?, ?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET last_success_at=excluded.last_success_at, updated_at=excluded.updated_at, ingestion_watermark=COALESCE(excluded.ingestion_watermark, harvest_state.ingestion_watermark)")
+      .bind(sourceType, sourceId, now, now, sourceId === "indrastra-blog" && sourceType === "atom" ? ingestionWatermark : null).run();
     return { ...counts, pages, checkpoint: checkpoint === ARCHIVE_COMPLETE ? null : checkpoint };
   } catch (error) {
     await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status='failed', records_seen=?, records_added=?, records_updated=?, error_message=? WHERE id=?")
