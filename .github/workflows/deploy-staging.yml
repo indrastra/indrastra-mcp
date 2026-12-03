@@ -359,4 +359,19 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
-          curl --fail-with-body --silent --show-error -X PUT "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules" -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" --data '[{"cron":"0 */6 * * *"}]' | jq -e '.success == true'
+          api="https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules"
+          for attempt in $(seq 1 5); do
+            update="$(curl --fail-with-body --silent --show-error -X PUT "${api}" -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" --data '[{"cron":"0 */6 * * *"}]')"
+            echo "${update}" | jq -e '.success == true' >/dev/null
+            for verify_attempt in $(seq 1 6); do
+              current="$(curl --fail-with-body --silent --show-error "${api}" -H "Authorization: Bearer ${CF_API_TOKEN}")"
+              if echo "${current}" | jq -e '.success == true and any(.result.schedules[]?; .cron == "0 */6 * * *")' >/dev/null; then
+                echo "Confirmed six-hour staging Cron schedule."
+                exit 0
+              fi
+              sleep 5
+            done
+            sleep 10
+          done
+          echo "Could not confirm the six-hour staging Cron schedule after restoration."
+          exit 1
