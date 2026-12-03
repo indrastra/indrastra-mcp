@@ -461,38 +461,36 @@ describe("Blogger edits during an incremental harvest", () => {
     let runId = 0;
     const DB = {
       prepare(sql: string) {
-        return {
-          bind(...values: unknown[]) {
-            return {
-              first: async () => {
-                if (sql.includes("SELECT checkpoint FROM harvest_state")) return { checkpoint: "DONE" };
-                if (sql.includes("SELECT ingestion_watermark FROM harvest_state")) return { ingestion_watermark: watermark };
-                return null;
-              },
-              all: async () => {
-                if (sql.startsWith("SELECT source_id, priority FROM sources")) {
-                  return { results: [{ source_id: "indrastra-blog", priority: 10 }] };
-                }
-                if (sql.startsWith("SELECT url, content_hash, source, source_id FROM articles")) {
-                  return {
-                    results: storedArticle && values.includes(storedArticle.url) ? [storedArticle] : [],
-                  };
-                }
-                return { results: [] };
-              },
-              run: async () => {
-                if (sql.includes("INSERT INTO harvest_runs")) {
-                  runId++;
-                  return { success: true, meta: { last_row_id: runId, changes: 1 } };
-                }
-                if (sql.includes("ingestion_watermark=CASE")) {
-                  watermark = String(values[4]);
-                }
-                return { success: true, meta: { last_row_id: runId, changes: 1 } };
-              },
-            };
+        const statement = (values: unknown[] = []) => ({
+          bind: (...nextValues: unknown[]) => statement(nextValues),
+          first: async () => {
+            if (sql.includes("SELECT checkpoint FROM harvest_state")) return { checkpoint: "DONE" };
+            if (sql.includes("SELECT ingestion_watermark FROM harvest_state")) return { ingestion_watermark: watermark };
+            return null;
           },
-        };
+          all: async () => {
+            if (sql.startsWith("SELECT source_id, priority FROM sources")) {
+              return { results: [{ source_id: "indrastra-blog", priority: 10 }] };
+            }
+            if (sql.startsWith("SELECT url, content_hash, source, source_id FROM articles")) {
+              return {
+                results: storedArticle && values.includes(storedArticle.url) ? [storedArticle] : [],
+              };
+            }
+            return { results: [] };
+          },
+          run: async () => {
+            if (sql.includes("INSERT INTO harvest_runs")) {
+              runId++;
+              return { success: true, meta: { last_row_id: runId, changes: 1 } };
+            }
+            if (sql.includes("ingestion_watermark=CASE")) {
+              watermark = String(values[4]);
+            }
+            return { success: true, meta: { last_row_id: runId, changes: 1 } };
+          },
+        });
+        return statement();
       },
       batch: async (statements: Array<{ values: unknown[] }>) => {
         for (const statement of statements) {
