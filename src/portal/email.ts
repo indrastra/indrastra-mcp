@@ -73,24 +73,22 @@ export async function sendPortalEmail(
   htmlbody: string,
   textbody: string,
 ): Promise<void> {
-  if (!env.ZEPTOMAIL_API_KEY) throw new PortalEmailNotConfiguredError();
+  const apiKey = env.CPAAS_API_KEY ?? env.ZEPTOMAIL_API_KEY;
+  if (!apiKey) throw new PortalEmailNotConfiguredError();
 
-  const apiUrl = new URL(env.ZEPTOMAIL_API_URL ?? "https://api.zeptomail.com/v1.1/email");
-  const allowedHosts = new Set([
-    "api.zeptomail.com", "api.zeptomail.in", "api.zeptomail.eu",
-    "api.zeptomail.com.au", "api.zeptomail.jp", "api.zeptomail.com.cn",
-  ]);
+  const apiUrl = new URL(env.CPAAS_API_URL ?? "https://cpaas.zoho.com/v1.1/email");
+  const allowedHosts = new Set(["cpaas.zoho.com"]);
   if (apiUrl.protocol !== "https:" || !allowedHosts.has(apiUrl.hostname) ||
       apiUrl.pathname !== "/v1.1/email" || apiUrl.search || apiUrl.hash || apiUrl.port || apiUrl.username || apiUrl.password) {
-    throw new Error("Invalid ZeptoMail API endpoint configuration.");
+    throw new Error("Invalid Zoho cPaaS API endpoint configuration.");
   }
 
   // Zoho CPaaS idempotency keys make transient retries safe from duplicate messages.
   const idempotencyKey = crypto.randomUUID();
   const body = JSON.stringify({
     from: {
-      address: env.ZEPTOMAIL_FROM_EMAIL ?? "mcp@indrastra.com",
-      name: env.ZEPTOMAIL_FROM_NAME ?? "IndraStra MCP",
+      address: env.CPAAS_FROM_EMAIL ?? "mcp@indrastra.com",
+      name: env.CPAAS_FROM_NAME ?? "IndraStra MCP",
     },
     to: [{ email_address: { address: recipient } }],
     subject,
@@ -106,7 +104,7 @@ export async function sendPortalEmail(
         method: "POST",
         redirect: "manual",
         headers: {
-          Authorization: `Zoho-enczapikey ${env.ZEPTOMAIL_API_KEY}`,
+          Authorization: `Zoho-enczapikey ${apiKey}`,
           Accept: "application/json",
           "Content-Type": "application/json",
         },
