@@ -9,6 +9,7 @@ SET ingestion_watermark = COALESCE(
     SELECT started_at
     FROM harvest_runs
     WHERE source = 'atom' AND source_id = 'indrastra-blog'
+      AND status = 'success' AND completed_at IS NOT NULL
     ORDER BY id DESC
     LIMIT 1
   ),
