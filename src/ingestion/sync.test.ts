@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseAtomFeed } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
-import { fetchRegistryFeed, fetchRegistryOai, fetchRegistryResponse, getRegistryCheckpoint, harvestRegistryFeed, setRegistryCheckpoint, upsertArticlesBatch, validateRegistryEndpoint } from "./sync";
+import { fetchRegistryFeed, fetchRegistryOai, fetchRegistryResponse, getRegistryCheckpoint, harvestRegistryFeed, resolveBloggerScanStartedAt, setRegistryCheckpoint, upsertArticlesBatch, validateRegistryEndpoint } from "./sync";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -232,7 +232,7 @@ describe("registry response budgets", () => {
 
   it("starts a fresh Blogger scan after archive completion", () => {
     expect(resolveBloggerScanStartedAt(
-      ARCHIVE_COMPLETE,
+      "archive-complete",
       "2026-12-03T00:00:00.000Z",
       "2026-12-02T18:00:00.000Z",
       "2026-12-03T06:00:00.000Z",
