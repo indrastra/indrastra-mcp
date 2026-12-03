@@ -50,7 +50,7 @@ Current D1 state:
 - D1 migrations `0001` through `0005` applied to staging only.
 - Portal test accounts, API tokens and usage records: zero after automated cleanup.
 
-The 2 December 12:00 UTC Blogger and OAI-PMH runs exceeded the previous 1 MB response cap. The Worker now uses adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response budget. The 2 December 18:00 UTC run succeeded after the response-budget changes: Blogger processed 360 records (350 added), Wiki processed 10 records (10 updated), and OAI-PMH checked 58 overlapping identifiers (0 changes). The expected 3 December 00:00 UTC run is not present in D1 harvest history, despite the six-hour Cron remaining configured. Investigate the missing trigger; the next scheduled time is 06:00 UTC (11:30 IST).
+The 2 December 12:00 UTC Blogger and OAI-PMH runs exceeded the previous 1 MB response cap. The Worker now uses adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response budget. The 2 December 18:00 UTC run succeeded after the response-budget changes: Blogger processed 360 records (350 added), Wiki processed 10 records (10 updated), and OAI-PMH checked 58 overlapping identifiers (0 changes). Cloudflare telemetry confirms that the 3 December 00:00 UTC Cron event did execute (Worker event at 00:00:33 UTC, outcome `ok`), but the dispatcher skipped every source because each prior `last_success_at` was 26–30 seconds short of the strict six-hour interval. This was Cron scheduling jitter, not a missing Worker trigger. The dispatcher now allows a bounded 60-second early grace, with regression tests for the exact timing. The next scheduled execution is 06:00 UTC (11:30 IST) and will verify the fix.
 
 ## Live staging acceptance
 
