@@ -160,7 +160,7 @@ describe("registry response budgets", () => {
         bind: (...values: unknown[]) => ({
           first: async () => {
             if (sql.includes("SELECT checkpoint FROM harvest_state")) return { checkpoint: "DONE" };
-            if (sql.includes("SELECT last_success_at FROM harvest_state")) return { last_success_at: "2026-12-02T18:00:00.000Z" };
+            if (sql.includes("SELECT ingestion_watermark FROM harvest_state")) return { ingestion_watermark: "2026-12-02T17:58:00.000Z" };
             return null;
           },
           all: async () => ({ results: [] }),
@@ -176,9 +176,75 @@ describe("registry response budgets", () => {
     "article");
     expect(result.pages).toBe(2);
     const firstUrl = new URL(String(fetchMock.mock.calls[0][0]));
-    expect(firstUrl.searchParams.get("updated-min")).toBe("2026-12-02T17:59:00.000Z");
+    expect(firstUrl.searchParams.get("updated-min")).toBe("2026-12-02T17:57:00.000Z");
     expect(firstUrl.searchParams.get("max-results")).toBe("50");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("persists the run-start watermark only after a successful incremental harvest", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-03T00:00:00.000Z"));
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(
+      "<feed><entry><title>incremental update</title></entry></feed>",
+      { status: 200, headers: { "content-type": "application/atom+xml" } },
+    ));
+    const statements: Array<{ sql: string; values: unknown[] }> = [];
+    const DB = {
+      prepare: (sql: string) => ({
+        bind: (...values: unknown[]) => ({
+          first: async () => {
+            if (sql.includes("SELECT checkpoint FROM harvest_state")) return { checkpoint: "DONE" };
+            if (sql.includes("SELECT ingestion_watermark FROM harvest_state")) return { ingestion_watermark: "2026-12-02T17:58:00.000Z" };
+            return null;
+          },
+          all: async () => ({ results: [] }),
+          run: async () => {
+            statements.push({ sql, values });
+            return { success: true, meta: { last_row_id: 8, changes: 1 } };
+          },
+        }),
+      }),
+      batch: async () => [],
+    } as unknown as D1Database;
+
+    try {
+      await harvestRegistryFeed({ DB } as never, "indrastra-blog", "atom",
+        "https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom", "article");
+      const watermarkWrite = statements.find(({ sql }) => sql.includes("ingestion_watermark=COALESCE"));
+      expect(watermarkWrite).toBeDefined();
+      expect(watermarkWrite?.values).toContain("2026-12-03T00:00:00.000Z");
+      expect(watermarkWrite?.values).toContain("2026-12-03T00:00:00.000Z");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not advance the Blogger ingestion watermark when a feed request fails", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("temporary failure", { status: 503 }));
+    const statements: string[] = [];
+    const DB = {
+      prepare: (sql: string) => ({
+        bind: (..._values: unknown[]) => ({
+          first: async () => {
+            if (sql.includes("SELECT checkpoint FROM harvest_state")) return { checkpoint: "DONE" };
+            if (sql.includes("SELECT ingestion_watermark FROM harvest_state")) return { ingestion_watermark: "2026-12-02T17:58:00.000Z" };
+            return null;
+          },
+          all: async () => ({ results: [] }),
+          run: async () => {
+            statements.push(sql);
+            return { success: true, meta: { last_row_id: 9, changes: 1 } };
+          },
+        }),
+      }),
+      batch: async () => [],
+    } as unknown as D1Database;
+
+    await expect(harvestRegistryFeed({ DB } as never, "indrastra-blog", "atom",
+      "https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom", "article"))
+      .rejects.toThrow("Registry feed HTTP 503");
+    expect(statements.some((sql) => sql.includes("ingestion_watermark=COALESCE"))).toBe(false);
   });
 
   it("rejects an OAI-PMH response whose declared size exceeds 8 MB", async () => {
