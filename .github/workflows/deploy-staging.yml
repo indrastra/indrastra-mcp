@@ -40,20 +40,20 @@ jobs:
       - name: Type-check and tests
         run: npx wrangler types && npx tsc --noEmit && npx vitest run && python3 tests/migration_validation.py
       - name: Validate staging deployment bundle
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env staging --dry-run
       - name: Verify Cloudflare credentials
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: whoami
       - name: Apply backward-compatible staging migrations
         id: preflight_migration
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
@@ -81,7 +81,7 @@ jobs:
       - name: Deploy lock-aware staging Worker before cutover
         id: worker_predeploy
         continue-on-error: true
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
@@ -89,7 +89,7 @@ jobs:
       - name: Retry lock-aware Worker deployment
         id: worker_predeploy_recovery
         if: steps.preflight_migration.outcome == 'success' && steps.worker_predeploy.outcome == 'failure'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
