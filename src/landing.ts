@@ -51,7 +51,7 @@ export function buildLandingPage(stage: string, sources: LandingSource[], emailR
   const accessCopy = emailReady
     ? "Create an IndraStra MCP account, sign in, and manage API tokens from your dashboard. This staging endpoint requires a valid bearer token for MCP requests."
     : "Account registration and sign-in are temporarily unavailable while transactional email configuration is completed.";
-  const logoUrl = "https://raw.githubusercontent.com/indrastra/indrastra-mcp/feature/staging-landing-page-redesign/public/indrastra-mcp-transparent.png";
+  const logoUrl = "https://raw.githubusercontent.com/indrastra/indrastra-mcp/feature/google-oauth-production/public/indrastra-mcp-transparent.png";
   const tools = [
     ["server_status", "Service and source registry", "Check service availability, index readiness and configured publication sources."],
     ["search_indrastra", "Publication discovery", "Search the indexed catalogue by keywords, abstracts, content and categories."],
