@@ -197,7 +197,11 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
     const ipLimiter = intent === "register" ? env.REGISTRATION_RATE_LIMITER : env.EMAIL_RATE_LIMITER;
     if (ipLimiter) {
       const allowed = await ipLimiter.limit({ key: `google-oauth-start:${await sha256(ipAddress)}` });
-      if (!allowed.success) return page("Too many authentication attempts. Wait one minute and try again.", 429);
+      if (!allowed.success) {
+        const response = page("Too many authentication attempts from this network or account. Wait one minute before trying again.", 429);
+        response.headers.set("Retry-After", "60");
+        return response;
+      }
     }
 
     const state = randomToken(32);
