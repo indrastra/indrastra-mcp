@@ -42,16 +42,18 @@ jobs:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env production --dry-run
-      - name: Verify production credentials and required secrets
+      - name: Verify production credentials and release secrets
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          CPAAS_API_KEY: ${{ secrets.CPAAS_API_KEY }}
         run: |
           npx wrangler whoami
-          SECRETS="$(npx wrangler secret list --env production)"
           for NAME in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET CPAAS_API_KEY; do
-            echo "$SECRETS" | grep -q "\"name\"[[:space:]]*:[[:space:]]*\"$NAME\"" || {
-              echo "::error::Missing production Worker secret: $NAME"
+            test -n "${!NAME}" || {
+              echo "::error::Missing production GitHub Environment secret: $NAME"
               exit 1
             }
           done
@@ -76,7 +78,7 @@ jobs:
             return payload.result?.[0]?.results ?? [];
           }
           const tables = (await query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")).map(x => x.name);
-          assert.deepEqual(tables, ["articles", "articles_fts", "harvest_runs", "harvest_state"],
+          assert.deepEqual(tables.filter(name => name !== "d1_migrations"), ["articles", "articles_fts", "harvest_runs", "harvest_state"],
             "Production D1 is not the verified legacy schema; refusing automatic baseline.");
           const counts = await query("SELECT (SELECT COUNT(*) FROM articles) AS articles, (SELECT COUNT(*) FROM harvest_runs) AS runs, (SELECT COUNT(*) FROM harvest_state) AS state");
           assert.equal(Number(counts[0].articles), 0, "Production articles table is not empty; manual reconciliation is required.");
@@ -128,6 +130,17 @@ jobs:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env production
+      - name: Provision production Worker secrets
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          CPAAS_API_KEY: ${{ secrets.CPAAS_API_KEY }}
+        run: |
+          printf '%s' "$GOOGLE_CLIENT_ID" | npx wrangler secret put GOOGLE_CLIENT_ID --env production
+          printf '%s' "$GOOGLE_CLIENT_SECRET" | npx wrangler secret put GOOGLE_CLIENT_SECRET --env production
+          printf '%s' "$CPAAS_API_KEY" | npx wrangler secret put CPAAS_API_KEY --env production
       - name: Verify production health, domain, and MCP protocol
         env:
           MCP_URL: https://mcp.indrastra.com/mcp
