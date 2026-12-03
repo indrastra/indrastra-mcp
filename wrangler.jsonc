@@ -42,7 +42,7 @@
         "DEPLOYMENT_STAGE": "staging",
         "TERMS_URL": "https://www.indrastra.com/p/legal-kit-copyright-indrastra-global.html",
         "PRIVACY_URL": "https://www.indrastra.com/p/privacy-policy.html",
-        "ZEPTOMAIL_FROM_EMAIL": "mcp@indrastra.com",
+        "ZEPTOMAIL_FROM_EMAIL": "noreply.mcp@notify.indrastra.net",
         "ZEPTOMAIL_FROM_NAME": "IndraStra MCP",
         "PORTAL_TERMS_VERSION": "legal-kit-current",
         "MCP_AUTH_REQUIRED": "false",
