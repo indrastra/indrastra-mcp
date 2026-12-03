@@ -210,7 +210,7 @@ describe("registry response budgets", () => {
     try {
       await harvestRegistryFeed({ DB } as never, "indrastra-blog", "atom",
         "https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom", "article");
-      const watermarkWrite = statements.find(({ sql }) => sql.includes("ingestion_watermark=COALESCE"));
+      const watermarkWrite = statements.find(({ sql }) => sql.includes("ingestion_watermark=CASE"));
       expect(watermarkWrite).toBeDefined();
       expect(watermarkWrite?.sql).toContain("excluded.ingestion_watermark > harvest_state.ingestion_watermark");
       expect(watermarkWrite?.values).toContain("2026-12-03T00:00:00.000Z");
@@ -245,7 +245,7 @@ describe("registry response budgets", () => {
     await expect(harvestRegistryFeed({ DB } as never, "indrastra-blog", "atom",
       "https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom", "article"))
       .rejects.toThrow("Registry feed HTTP 503");
-    expect(statements.some((sql) => sql.includes("ingestion_watermark=COALESCE"))).toBe(false);
+    expect(statements.some((sql) => sql.includes("ingestion_watermark=CASE"))).toBe(false);
   });
 
   it("rejects an OAI-PMH response whose declared size exceeds 8 MB", async () => {
