@@ -94,7 +94,7 @@
           "name": "REGISTRATION_RATE_LIMITER",
           "namespace_id": "3004",
           "simple": {
-            "limit": 3,
+            "limit": 10,
             "period": 60
           }
         },
