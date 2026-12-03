@@ -11,6 +11,7 @@ const TRANSACTION_TTL_MS = 10 * 60 * 1000;
 type GoogleClaims = {
   iss?: string;
   aud?: string | string[];
+  azp?: string;
   exp?: number;
   iat?: number;
   sub?: string;
@@ -93,7 +94,7 @@ async function verifyGoogleIdToken(idToken: string, clientId: string, expectedNo
   const claims = parseJwtPart<GoogleClaims>(parts[1]);
   const now = Math.floor(Date.now() / 1000);
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-  if (!claims.iss || !GOOGLE_ISSUERS.has(claims.iss) || !audiences.includes(clientId) ||
+  if (!claims.iss || !GOOGLE_ISSUERS.has(claims.iss) || !audiences.includes(clientId) || (audiences.length > 1 && claims.azp !== clientId) ||
       !claims.exp || claims.exp <= now || !claims.iat || claims.iat > now + 60 ||
       !claims.sub || claims.nonce !== expectedNonce ||
       !claims.email || claims.email_verified !== true) {
@@ -120,6 +121,10 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
     let termsVersion: string | null = null;
     let termsAcceptedAt: string | null = null;
     if (request.method === "POST") {
+      const declaredLength = Number(request.headers.get("Content-Length") ?? "0");
+      if (declaredLength > 8192) return page("The registration form is too large.", 413);
+      const contentType = request.headers.get("Content-Type") ?? "";
+      if (!contentType.toLowerCase().includes("application/x-www-form-urlencoded") && !contentType.toLowerCase().includes("multipart/form-data")) return page("Unsupported registration form format.", 415);
       const origin = request.headers.get("Origin");
       if (!origin || new URL(origin).origin !== url.origin) return page("Request origin could not be verified.", 403);
       const form = await request.formData();
@@ -205,6 +210,11 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
     return page("Google identity verification failed. Please try again.", 401);
   }
   const email = claims.email!.trim().toLowerCase();
+  const limiter = transaction.intent === "register" ? env.REGISTRATION_RATE_LIMITER : env.EMAIL_RATE_LIMITER;
+  if (limiter) {
+    const allowed = await limiter.limit({ key: await sha256(email) });
+    if (!allowed.success) return page("Too many authentication attempts. Wait one minute and try again.", 429);
+  }
   const linked = await env.DB.prepare("SELECT account_id FROM google_identities WHERE google_sub = ? LIMIT 1")
     .bind(claims.sub!).first<{ account_id: string }>();
   let account = linked
