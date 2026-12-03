@@ -301,7 +301,7 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
   const domain = email.split("@")[1] ?? "";
   const googleControlsEmail = domain === "gmail.com" || domain === "googlemail.com" || Boolean(claims.hd && claims.hd.toLowerCase() === domain);
   if (transaction.intent === "login" && !account) return redirect("/register?notice=account_required");
-  if (account?.status === "suspended") return page("This account is suspended. Contact IndraStra support.", 403);
+  if (account?.status === "suspended") return page("This account is suspended. Contact IndraStra support.", 403, true);
 
   const timestamp = new Date().toISOString();
   if (!account) {
@@ -318,29 +318,29 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
     ]);
     account = { id: accountId, email, full_name: transaction.full_name, organization: transaction.organization, status: "active", tier: "community" };
   } else {
-    if (account.email.toLowerCase() !== email) return page("The Google account email does not match the linked IndraStra account.", 403);
+    if (!linked && !googleControlsEmail) return page("This Google account uses an address whose current ownership cannot be confirmed automatically. Contact IndraStra support to link your existing account.", 403, true);
     const existingIdentity = await env.DB.prepare("SELECT account_id FROM google_identities WHERE google_sub = ? LIMIT 1")
       .bind(claims.sub!).first<{ account_id: string }>();
     if (existingIdentity && existingIdentity.account_id !== account.id) return page("This Google identity is already linked to another account.", 409);
     if (!existingIdentity) {
-      await env.DB.prepare(
-        "INSERT INTO google_identities (google_sub, account_id, email_at_link, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)",
-      ).bind(claims.sub!, account.id, email, timestamp, timestamp).run();
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO google_identities (google_sub, account_id, email_at_link, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)").bind(claims.sub!, account.id, email, timestamp, timestamp),
+        env.DB.prepare("INSERT INTO account_events (account_id, event_type, metadata_json, created_at) VALUES (?, 'google_sign_in_completed', '{}', ?)").bind(account.id, timestamp),
+      ]);
     } else {
-      await env.DB.prepare("UPDATE google_identities SET last_login_at = ? WHERE google_sub = ?")
-        .bind(timestamp, claims.sub!).run();
+      await env.DB.batch([
+        env.DB.prepare("UPDATE google_identities SET last_login_at = ? WHERE google_sub = ?").bind(timestamp, claims.sub!),
+        env.DB.prepare("INSERT INTO account_events (account_id, event_type, metadata_json, created_at) VALUES (?, 'google_sign_in_completed', '{}', ?)").bind(account.id, timestamp),
+      ]);
     }
     if (account.status === "pending_verification") {
       await env.DB.prepare("UPDATE accounts SET status = 'active', verified_at = ?, updated_at = ? WHERE id = ? AND status = 'pending_verification'")
         .bind(timestamp, timestamp, account.id).run();
       account.status = "active";
     }
-    await env.DB.prepare(
-      "INSERT INTO account_events (account_id, event_type, metadata_json, created_at) VALUES (?, 'google_sign_in_completed', '{}', ?)",
-    ).bind(account.id, timestamp).run();
   }
 
-  if (account.status !== "active") return page("This account is not active. Contact IndraStra support.", 403);
+  if (account.status !== "active") return page("This account is not active. Contact IndraStra support.", 403, true);
   return redirect("/dashboard", await createSession(env, account.id), true);
 }
 
