@@ -47,7 +47,7 @@ ${body}
 export function registerPage(env: Env, message?: string, isError = false): string {
   const terms = escapeHtml(env.TERMS_URL ?? "https://www.indrastra.com/p/legal-kit-copyright-indrastra-global.html");
   const privacy = escapeHtml(env.PRIVACY_URL ?? "https://www.indrastra.com/p/privacy-policy.html");
-  const emailReady = Boolean(env.ZEPTOMAIL_API_KEY);
+  const emailReady = Boolean(env.CPAAS_API_KEY ?? env.ZEPTOMAIL_API_KEY);
   const notice = [
     !emailReady ? '<div class="message error">Registration is temporarily unavailable while transactional email is being configured.</div>' : "",
     message ? `<div class="message ${isError ? "error" : ""}">${escapeHtml(message)}</div>` : "",
