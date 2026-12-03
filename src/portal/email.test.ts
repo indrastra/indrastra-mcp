@@ -44,7 +44,7 @@ describe("Zoho cPaaS integration", () => {
       CPAAS_API_KEY: "test-api-key",
       CPAAS_API_URL: "https://cpaas.zoho.com/v1.1/email",
     } as Env, "person@example.org", "Verify", "", "");
-    expect(fetchMock.mock.calls[0][0]).toBe("https://api.cpaas.in/v1.1/email");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://cpaas.zoho.com/v1.1/email");
   });
 
   it("rejects unapproved or non-HTTPS email endpoints", async () => {
