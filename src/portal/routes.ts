@@ -254,6 +254,8 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
     }
     await safeAudit(env, accountId, "verification_email_failed", {
       provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
+      provider_code: error instanceof PortalEmailDeliveryError ? error.providerCode : null,
+      provider_message: error instanceof PortalEmailDeliveryError ? error.providerMessage : null,
       error_type: error instanceof Error ? error.name : "unknown",
     });
     return htmlResponse(registerPage(env, "If this address is eligible, verification instructions will be sent shortly."), 202);
