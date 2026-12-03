@@ -29,8 +29,8 @@ function makeEnv(indexedCount = 1): Env {
     prepare: (sql: string) => {
       const statement = (values: unknown[] = []) => ({
         async first() {
-          if (sql.includes("COUNT(*) AS count FROM articles")) return { count: 1 };
           if (sql.includes("COUNT(*) AS count FROM articles_fts_docsize")) return { count: indexedCount };
+          if (sql.includes("COUNT(*) AS count FROM articles")) return { count: 1 };
           if (sql.includes("SELECT * FROM articles WHERE url")) return articleRow;
           if (sql.includes("SELECT * FROM articles WHERE id")) return articleRow;
           return null;
