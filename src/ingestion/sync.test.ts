@@ -232,7 +232,7 @@ describe("registry response budgets", () => {
 
   it("starts a fresh Blogger scan after archive completion", () => {
     expect(resolveBloggerScanStartedAt(
-      "archive-complete",
+      "DONE",
       "2026-12-03T00:00:00.000Z",
       "2026-12-02T18:00:00.000Z",
       "2026-12-03T06:00:00.000Z",
