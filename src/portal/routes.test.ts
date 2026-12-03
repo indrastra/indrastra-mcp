@@ -130,6 +130,48 @@ describe("portal routes", () => {
     expect(prepare).not.toHaveBeenCalled();
   });
 
+  it("preserves the Origin header policy for browser form submissions", async () => {
+    const response = await handlePortalRequest(
+      new Request("https://mcp.example.test/login"),
+      testEnv(),
+    );
+    expect(response?.headers.get("Referrer-Policy")).toBe("origin");
+    expect(await response?.text()).toContain('<meta name="referrer" content="origin">');
+  });
+
+  it("rejects invalid token forms before inserting a token", async () => {
+    const statements: string[] = [];
+    const account = {
+      id: "account-1", email: "researcher@example.org", full_name: "Researcher",
+      organization: null, status: "active", tier: "community",
+    };
+    const DB = {
+      prepare: (sql: string) => {
+        statements.push(sql);
+        return {
+          bind: () => ({
+            first: async () => sql.includes("FROM account_sessions") ? account : null,
+            run: async () => ({ success: true, meta: { changes: 1 } }),
+          }),
+        };
+      },
+    } as unknown as D1Database;
+    const response = await handlePortalRequest(
+      new Request("https://mcp.example.test/api/tokens", {
+        method: "POST",
+        headers: {
+          Origin: "https://mcp.example.test",
+          Cookie: "__Host-indrastra_mcp_session=valid-session",
+          "Content-Type": "application/json",
+        },
+        body: "{}",
+      }),
+      testEnv({ DB }),
+    );
+    expect(response?.status).toBe(400);
+    expect(statements.some((sql) => sql.includes("INSERT INTO api_tokens"))).toBe(false);
+  });
+
   it("rejects cross-origin form submissions", async () => {
     const response = await handlePortalRequest(
       new Request("https://mcp.example.test/api/register", {
