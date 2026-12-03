@@ -525,7 +525,7 @@ describe("Blogger edits during an incremental harvest", () => {
 
       expect(second.updated).toBe(1);
       expect(second.added).toBe(0);
-      expect(storedArticle?.url).toBe(articleUrl);
+      expect((storedArticle as { url: string; content_hash: string; source: string; source_id: string } | null)?.url).toBe(articleUrl);
       expect(requestedUrls).toHaveLength(2);
       expect(new URL(requestedUrls[0]).searchParams.get("updated-min")).toBe("2026-12-02T17:57:00.000Z");
       expect(new URL(requestedUrls[1]).searchParams.get("updated-min")).toBe("2026-12-02T23:59:00.000Z");
