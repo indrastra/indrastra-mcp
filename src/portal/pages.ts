@@ -9,6 +9,7 @@ type PortalToken = {
   status: string;
   created_at: string;
   last_used_at: string | null;
+  expires_at: string;
   requests_today: number;
   requests_30d: number;
 };
