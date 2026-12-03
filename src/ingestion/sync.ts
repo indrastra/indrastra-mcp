@@ -3,7 +3,7 @@ import { parseAtomFeed, parseFeed, type NormalizedArticle } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
 import { selectPreferredRecords, shouldReplaceSource } from "./registry";
 import { htmlToText } from "./xml";
-import { parseAndEnrichWikiFeed } from "./mediawiki";
+import { enrichWikiPages } from "./mediawiki";
 
 const ATOM_PAGE_SIZE = 50;
 const MAX_ATOM_BACKFILL_PAGES = 8;
@@ -310,7 +310,7 @@ export async function fetchRegistryFeed(urlValue: string): Promise<string> {
   // Blogger's default feed can exceed the Worker response budget. Ask for a
   // bounded page up front, and shrink it further if a publisher returns a large page.
   if (requestUrl.hostname === "www.indrastra.com" || requestUrl.hostname === "indrastra.com" || requestUrl.hostname === "www.blogger.com" || requestUrl.hostname === "blogger.com") {
-    if (!requestUrl.searchParams.has("max-results")) requestUrl.searchParams.set("max-results", "10");
+    if (!requestUrl.searchParams.has("max-results")) requestUrl.searchParams.set("max-results", "50");
   }
   for (let attempt = 0; attempt < 5; attempt++) {
     const response = await fetchRegistryResponse(requestUrl.toString(), {
@@ -366,6 +366,12 @@ export async function getRegistryCheckpoint(env: Env, sourceType: "atom" | "rss"
   return row?.checkpoint ?? null;
 }
 
+async function getRegistryLastSuccess(env: Env, sourceType: "atom" | "rss", sourceId: string): Promise<string | null> {
+  const row = await env.DB.prepare("SELECT last_success_at FROM harvest_state WHERE source = ? AND source_id = ?")
+    .bind(sourceType, sourceId).first<{ last_success_at: string | null }>();
+  return row?.last_success_at ?? null;
+}
+
 export async function setRegistryCheckpoint(env: Env, sourceType: "atom" | "rss", sourceId: string, checkpoint: string | null): Promise<void> {
   const now = new Date().toISOString();
   await env.DB.prepare("INSERT INTO harvest_state (source, source_id, checkpoint, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(source, source_id) DO UPDATE SET checkpoint = excluded.checkpoint, updated_at = excluded.updated_at")
@@ -381,34 +387,62 @@ export async function harvestRegistryFeed(env: Env, sourceId: string, sourceType
   let pages = 0;
   let checkpoint: string | null = null;
   try {
-    const first = await fetchRegistryFeed(endpointUrl);
-    const parsedFirstPage = sourceId === "wiki-indrastra"
-      ? { ...parseFeed(first, { sourceId, contentType }), articles: await parseAndEnrichWikiFeed(first) }
-      : parseFeed(first, { sourceId, contentType });
-    const firstPage = parsedFirstPage;
+    const previous = sourceType === "atom"
+      ? await getRegistryCheckpoint(env, sourceType, sourceId)
+      : null;
+    let firstPageUrl = endpointUrl;
+    const incrementalBlogger = sourceId === "indrastra-blog" && sourceType === "atom" && previous === ARCHIVE_COMPLETE;
+    if (incrementalBlogger) {
+      const lastSuccess = await getRegistryLastSuccess(env, sourceType, sourceId);
+      if (lastSuccess) {
+        const updatedSince = new Date(Date.parse(lastSuccess) - 60_000);
+        if (!Number.isNaN(updatedSince.getTime())) {
+          const url = validateRegistryEndpoint(endpointUrl);
+          url.searchParams.set("updated-min", updatedSince.toISOString());
+          url.searchParams.set("max-results", "50");
+          firstPageUrl = url.toString();
+        }
+      }
+    }
+
+    const parseRegistryPage = async (xml: string) => {
+      const parsed = parseFeed(xml, { sourceId, contentType });
+      const articles = contentType === "wiki-page"
+        ? await enrichWikiPages(parsed.articles)
+        : parsed.articles;
+      return { ...parsed, articles };
+    };
+
+    const first = await fetchRegistryFeed(firstPageUrl);
+    const firstPage = await parseRegistryPage(first);
     mergeCounts(counts, await upsertArticlesBatch(env, firstPage.articles));
     pages = 1;
+
     if (sourceType === "atom") {
-      const previous = await getRegistryCheckpoint(env, sourceType, sourceId);
-      let nextUrl = previous === ARCHIVE_COMPLETE ? null : (previous || firstPage.nextUrl);
+      let nextUrl = previous === ARCHIVE_COMPLETE
+        ? (incrementalBlogger ? firstPage.nextUrl : null)
+        : (previous || firstPage.nextUrl);
       while (nextUrl && pages < MAX_REGISTRY_FEED_PAGES && !visited.has(nextUrl)) {
         validateRegistryEndpoint(nextUrl);
         visited.add(nextUrl);
         const xml = await fetchRegistryFeed(nextUrl);
-        const parsedPage = sourceId === "wiki-indrastra"
-          ? { ...parseFeed(xml, { sourceId, contentType }), articles: await parseAndEnrichWikiFeed(xml) }
-          : parseFeed(xml, { sourceId, contentType });
-        const page = parsedPage;
+        const page = await parseRegistryPage(xml);
         mergeCounts(counts, await upsertArticlesBatch(env, page.articles));
         pages++;
         nextUrl = page.nextUrl;
         checkpoint = nextUrl ?? ARCHIVE_COMPLETE;
         await setRegistryCheckpoint(env, sourceType, sourceId, checkpoint);
       }
-      if (previous === ARCHIVE_COMPLETE) checkpoint = ARCHIVE_COMPLETE;
-      else if (!nextUrl && checkpoint === null) checkpoint = ARCHIVE_COMPLETE;
+      if (previous === ARCHIVE_COMPLETE && !incrementalBlogger) {
+        checkpoint = ARCHIVE_COMPLETE;
+      } else if (nextUrl) {
+        checkpoint = nextUrl;
+      } else {
+        checkpoint = ARCHIVE_COMPLETE;
+      }
       await setRegistryCheckpoint(env, sourceType, sourceId, checkpoint);
     }
+
     const status = "success";
     const now = new Date().toISOString();
     await env.DB.prepare("UPDATE harvest_runs SET completed_at=?, status=?, records_seen=?, records_added=?, records_updated=? WHERE id=?")
