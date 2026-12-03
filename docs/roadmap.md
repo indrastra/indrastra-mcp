@@ -99,7 +99,9 @@ Build a reliable, read-only MCP service that lets compatible AI clients discover
 - [x] OAI-PMH checkpoint and last-success state preserved.
 - [x] Six-hour staging Cron and per-source six-hour intervals verified directly from Cloudflare.
 - [x] 2 December 18:00 UTC scheduled harvest recovered after response-budget changes: Blogger 360 seen / 350 added; Wiki 10 seen / 10 updated; OAI-PMH 58 seen / 0 changed.
-- [ ] Investigate missing 3 December 00:00 UTC Cron run and verify the next six-hour trigger.
+- [x] Diagnose 3 December 00:00 UTC Cron behavior from Cloudflare telemetry: Worker executed successfully, but strict interval checks skipped all sources by 26–30 seconds.
+- [x] Add a bounded 60-second early grace to source scheduling and regression tests.
+- [ ] Verify the next six-hour harvest at 06:00 UTC (11:30 IST).
 - [ ] Verify live repeat-harvest idempotency across subsequent runs.
 - [x] MCP initialize, tools/list, and server_status smoke tests passed over HTTP JSON-RPC.
 - [ ] External third-party MCP-client protocol and tool acceptance tests.
