@@ -77,9 +77,9 @@ export default {
     }
 
     if (url.pathname === "/service-status" && request.method === "GET") {
-      const [articles, searchIndex, sources, runs] = await Promise.all([
+      const [articles, searchIndex, sources, runs, latestRuns] = await Promise.all([
         env.DB.prepare("SELECT COUNT(*) AS count FROM articles").first<{ count: number }>(),
-        env.DB.prepare("SELECT COUNT(*) AS count FROM articles_fts").first<{ count: number }>(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM articles_fts_docsize").first<{ count: number }>(),
         env.DB.prepare(
           `SELECT s.source_id, s.name, s.source_type, s.content_type, s.enabled,
                   s.harvest_interval_hours, h.last_success_at
@@ -91,6 +91,12 @@ export default {
                   records_seen, records_added, records_updated
            FROM harvest_runs ORDER BY id DESC LIMIT 10`,
         ).all<StatusRun>(),
+        env.DB.prepare(
+          `SELECT h.source_id, h.status, h.started_at, h.completed_at,
+                  h.records_seen, h.records_added, h.records_updated
+           FROM harvest_runs h
+           WHERE h.id = (SELECT MAX(latest.id) FROM harvest_runs latest WHERE latest.source_id = h.source_id)`,
+        ).all<StatusRun>(),
       ]);
       return new Response(buildStatusPage(
         env.DEPLOYMENT_STAGE ?? "development",
@@ -98,6 +104,7 @@ export default {
         searchIndex?.count ?? 0,
         sources.results,
         runs.results,
+        latestRuns.results,
       ), {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
@@ -174,6 +181,14 @@ export default {
         started_at: startedAt,
         message: "Harvest has been queued. Use the MCP get_harvest_status tool to monitor progress.",
       }, { status: 202 });
+    }
+
+    if (url.pathname === "/mcp" && request.method === "OPTIONS") {
+      const transport = createMcpHandler(() => createServer(env), {
+        route: "/mcp",
+        legacy: "stateless",
+      });
+      return transport(request, env, ctx);
     }
 
     if (url.pathname === "/mcp") {
