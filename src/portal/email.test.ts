@@ -30,7 +30,7 @@ describe("ZeptoMail integration", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://cpaas.zoho.com/v1.1/email");
+    expect(url).toBe("https://api.zeptomail.com/v1.1/email");
     expect((init?.headers as Record<string, string>).Authorization).toBe("Zoho-enczapikey test-api-key");
     const payload = JSON.parse(String(init?.body));
     expect(payload.from.address).toBe("mcp@indrastra.com");
@@ -38,13 +38,13 @@ describe("ZeptoMail integration", () => {
     expect(payload.subject).toBe("Verify");
   });
 
-  it("supports the configured regional Zoho CPaaS endpoint", async () => {
+  it("supports the configured regional ZeptoMail endpoint", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     await sendPortalEmail({
       ZEPTOMAIL_API_KEY: "test-api-key",
-      ZEPTOMAIL_API_URL: "https://cpaas.zoho.in/v1.1/email",
+      ZEPTOMAIL_API_URL: "https://api.zeptomail.in/v1.1/email",
     } as Env, "person@example.org", "Verify", "", "");
-    expect(fetchMock.mock.calls[0][0]).toBe("https://cpaas.zoho.in/v1.1/email");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.zeptomail.in/v1.1/email");
   });
 
   it("rejects unapproved or non-HTTPS email endpoints", async () => {
@@ -139,7 +139,7 @@ describe("ZeptoMail integration", () => {
     expect(deliveryError.providerMessage).not.toContain("abcdefghijklmnopqrstuvwxyz0123456789");
   });
 
-  it("extracts Zoho CPaaS errors nested under data", async () => {
+  it("extracts ZeptoMail errors nested under data", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response(JSON.stringify({
         data: { error_code: "TM_3004", message: "Invalid sender configuration" },
