@@ -110,15 +110,55 @@ describe("ZeptoMail integration", () => {
     expect(fetchMock.mock.calls[0][1]?.redirect).toBe("manual");
   });
 
-  it("reports provider failures without exposing the provider response body", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("sensitive provider response", { status: 401 }));
-    await expect(sendPortalEmail(
-      { ZEPTOMAIL_API_KEY: "test" } as Env,
-      "person@example.org",
-      "Verify",
-      "",
-      "",
-    )).rejects.toBeInstanceOf(PortalEmailDeliveryError);
+  it("captures safe provider error details without exposing recipient or credentials", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      code: "INVALID_SENDER",
+      message: "Sender person@example.org rejected; see https://provider.example/error; key abcdefghijklmnopqrstuvwxyz0123456789",
+    }), { status: 401 }));
+    let caught: unknown;
+    try {
+      await sendPortalEmail(
+        { ZEPTOMAIL_API_KEY: "test-secret" } as Env,
+        "person@example.org",
+        "Verify",
+        "",
+        "",
+      );
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(PortalEmailDeliveryError);
+    const deliveryError = caught as PortalEmailDeliveryError;
+    expect(deliveryError.status).toBe(401);
+    expect(deliveryError.providerCode).toBe("INVALID_SENDER");
+    expect(deliveryError.providerMessage).toContain("[email]");
+    expect(deliveryError.providerMessage).toContain("[url]");
+    expect(deliveryError.providerMessage).toContain("[redacted]");
+    expect(deliveryError.providerMessage).not.toContain("person@example.org");
+    expect(deliveryError.providerMessage).not.toContain("test-secret");
+    expect(deliveryError.providerMessage).not.toContain("abcdefghijklmnopqrstuvwxyz0123456789");
+  });
+
+  it("captures provider error details after the final transient retry", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("temporary", { status: 503 }))
+      .mockResolvedValueOnce(new Response("temporary", { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        error: { error_code: "INTERNAL_ERROR", message: "Provider temporarily unavailable" },
+      }), { status: 500 }));
+    let caught: unknown;
+    try {
+      await sendPortalEmail({ ZEPTOMAIL_API_KEY: "test" } as Env,
+        "person@example.org", "Verify", "", "");
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(PortalEmailDeliveryError);
+    expect(caught).toMatchObject({
+      status: 500,
+      providerCode: "INTERNAL_ERROR",
+      providerMessage: "Provider temporarily unavailable",
+    });
   });
 
   it("builds an account activation confirmation", () => {
