@@ -49,6 +49,7 @@ jobs:
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: whoami
       - name: Pause staging Cron during schema migration
+        id: pause_cron
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
@@ -374,4 +375,30 @@ jobs:
             sleep 10
           done
           echo "Could not confirm the six-hour staging Cron schedule after restoration."
+          exit 1
+
+      - name: Keep staging Cron paused after a failed deployment
+        if: failure() && steps.pause_cron.outcome != 'skipped'
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules"
+          for attempt in $(seq 1 5); do
+            if update="$(curl --fail-with-body --silent --show-error -X PUT "${api}" -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" --data '[]' 2>/dev/null)"; then
+              if echo "${update}" | jq -e '.success == true' >/dev/null; then
+                for verify_attempt in $(seq 1 6); do
+                  if current="$(curl --fail-with-body --silent --show-error "${api}" -H "Authorization: Bearer ${CF_API_TOKEN}" 2>/dev/null)"; then
+                    if echo "${current}" | jq -e '.success == true and ((.result.schedules // []) | length == 0)' >/dev/null; then
+                      echo "Confirmed staging Cron remains paused after failed deployment."
+                      exit 0
+                    fi
+                  fi
+                  sleep 5
+                done
+              fi
+            fi
+            sleep 10
+          done
+          echo "ERROR: Could not confirm staging Cron is paused after failed deployment."
           exit 1
