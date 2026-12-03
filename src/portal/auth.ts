@@ -69,7 +69,7 @@ export async function authenticateApiToken(request: Request, env: Env): Promise<
      JOIN accounts a ON a.id = t.account_id
      WHERE t.token_hash = ? AND t.status = 'active' AND t.revoked_at IS NULL AND t.expires_at > ? AND a.status = 'active'
      LIMIT 1`,
-  )).bind(await sha256(rawToken), new Date().toISOString()).first<AuthenticatedApiToken>();
+  ).bind(await sha256(rawToken), new Date().toISOString()).first<AuthenticatedApiToken>();
 }
 
 export async function recordApiTokenUsage(
