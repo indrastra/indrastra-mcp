@@ -4,7 +4,7 @@ name: Deploy Staging
 on:
   workflow_dispatch:
   push:
-    branches: [feature/multi-source-registry]
+    branches: [feature/multi-source-registry, feature/google-oauth-production]
     paths:
       - "src/**/*.ts"
       - "!src/**/*.test.ts"
@@ -348,9 +348,22 @@ jobs:
             fetch(base + "/dashboard", { redirect: "manual" })
           ]);
           assert.equal(registerResponse.status, 200, `/register returned ${registerResponse.status}`);
-          assert.ok((await registerResponse.text()).includes("Terms of Service"));
+          const registerHtml = await registerResponse.text();
+          assert.ok(registerHtml.includes("Terms of Service"));
+          assert.ok(registerHtml.includes('action="/auth/google/start"'));
           assert.equal(loginResponse.status, 200, `/login returned ${loginResponse.status}`);
-          assert.ok((await loginResponse.text()).includes("one-time sign-in link"));
+          const loginHtml = await loginResponse.text();
+          assert.ok(loginHtml.includes("Continue with Google"));
+
+          const oauthStart = await fetch(base + "/auth/google/start?intent=login", { redirect: "manual" });
+          assert.equal(oauthStart.status, 303, `Google OAuth start returned ${oauthStart.status}`);
+          const googleAuthorization = new URL(oauthStart.headers.get("location"));
+          assert.equal(googleAuthorization.origin, "https://accounts.google.com");
+          assert.equal(googleAuthorization.pathname, "/o/oauth2/v2/auth");
+          assert.equal(googleAuthorization.searchParams.get("redirect_uri"), base + "/auth/google/callback");
+          assert.equal(googleAuthorization.searchParams.get("code_challenge_method"), "S256");
+          assert.ok(googleAuthorization.searchParams.get("state"));
+          assert.ok(googleAuthorization.searchParams.get("nonce"));
           const statusBody = await statusResponse.text();
           assert.equal(statusResponse.status, 200, `/service-status returned ${statusResponse.status}: ${statusBody.slice(0, 300)}`);
           assert.ok(statusBody.includes("Service status"));
