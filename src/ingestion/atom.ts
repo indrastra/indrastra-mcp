@@ -60,6 +60,14 @@ function rssDate(value: unknown): string | null {
   return Number.isNaN(parsed) ? raw : new Date(parsed).toISOString();
 }
 
+function xmlField(record: Record<string, unknown>, localName: string, aliases: string[] = []): unknown {
+  for (const key of [localName, ...aliases]) {
+    if (record[key] !== undefined) return record[key];
+  }
+  const match = Object.keys(record).find((key) => key.split(":").at(-1) === localName);
+  return match ? record[match] : undefined;
+}
+
 function parseAtom(feed: Record<string, unknown>, options: FeedParseOptions): ParsedFeedPage {
   const entries = asArray<Record<string, unknown>>(feed.entry as Record<string, unknown> | Record<string, unknown>[]);
   const articles: NormalizedArticle[] = [];
@@ -69,7 +77,7 @@ function parseAtom(feed: Record<string, unknown>, options: FeedParseOptions): Pa
     const url = linkHref(entry.link, "alternate") ?? linkHref(entry.link);
     if (!title || !url) continue;
     const authorObject = (entry.author ?? {}) as Record<string, unknown>;
-    const isWikiPage = options.contentType === "wiki-page" && options.sourceId === "wiki-indrastra";
+    const isWikiPage = options.contentType === "wiki-page";
     // RecentChanges summaries are edit summaries, not page content. Do not index them
     // as full article content; the source stays disabled until page-content enrichment.
     const content = isWikiPage ? null : (textValue(entry.content) ?? textValue(entry.summary));
@@ -121,16 +129,16 @@ function parseRss(channel: Record<string, unknown>, options: FeedParseOptions): 
   const articles: NormalizedArticle[] = [];
   const harvestedAt = options.harvestedAt ?? new Date().toISOString();
   for (const item of items) {
-    const title = textValue(item.title);
-    const url = textValue(item.link) ?? textValue(item.guid);
+    const title = textValue(xmlField(item, "title"));
+    const url = textValue(xmlField(item, "link")) ?? textValue(xmlField(item, "guid"));
     if (!title || !url || !url.startsWith("http")) continue;
-    const content = textValue(item["content:encoded"]) ?? textValue(item.description);
-    const published = rssDate(item.pubDate);
-    const identifier = textValue(item.guid) ?? url;
-    const cats = asArray(item.category as unknown as string | string[]).map(textValue).filter((v): v is string => Boolean(v));
+    const content = textValue(xmlField(item, "encoded", ["content:encoded"])) ?? textValue(xmlField(item, "description"));
+    const published = rssDate(xmlField(item, "pubDate") ?? xmlField(item, "date"));
+    const identifier = textValue(xmlField(item, "guid")) ?? url;
+    const cats = asArray(xmlField(item, "category") as string | string[]).map(textValue).filter((v): v is string => Boolean(v));
     articles.push({
       id: identifier, source: "rss", source_id: options.sourceId, content_type: options.contentType, source_identifier: identifier, title,
-      author: textValue(item["dc:creator"] ?? item.author), publication_date: published,
+      author: textValue(xmlField(item, "creator") ?? xmlField(item, "author")), publication_date: published,
       updated_date: rssDate(item["atom:updated"]), abstract: htmlToText(textValue(item.description)).slice(0,1200),
       content, url, categories: cats, ark_identifier: null, source_datestamp: published,
       last_harvested: harvestedAt, content_hash: null,
@@ -150,9 +158,10 @@ export function parseFeed(xml: string, options: FeedParseOptions = {}): ParsedFe
     const rss = parsed.rss as Record<string, unknown>;
     return parseRss((rss.channel ?? {}) as Record<string, unknown>, options);
   }
-  if (parsed["rdf:RDF"]) {
-    const rdf = parsed["rdf:RDF"] as Record<string, unknown>;
-    return parseRss(rdf as Record<string, unknown>, options);
+  const rdfKey = Object.keys(parsed).find((key) => key === "RDF" || key.split(":").at(-1) === "RDF");
+  if (rdfKey) {
+    const rdf = parsed[rdfKey] as Record<string, unknown>;
+    return parseRss(rdf, options);
   }
   throw new Error("Feed XML is neither recognized Atom nor RSS.");
 }
