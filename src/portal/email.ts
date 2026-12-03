@@ -75,10 +75,10 @@ export async function sendPortalEmail(
 ): Promise<void> {
   if (!env.ZEPTOMAIL_API_KEY) throw new PortalEmailNotConfiguredError();
 
-  const apiUrl = new URL(env.ZEPTOMAIL_API_URL ?? "https://cpaas.zoho.com/v1.1/email");
+  const apiUrl = new URL(env.ZEPTOMAIL_API_URL ?? "https://api.zeptomail.com/v1.1/email");
   const allowedHosts = new Set([
-    "cpaas.zoho.com", "cpaas.zoho.in", "cpaas.zoho.eu", "cpaas.zoho.com.au", "cpaas.zoho.jp",
-    "api.zeptomail.com", "api.zeptomail.in", "api.zeptomail.eu", "api.zeptomail.com.au", "api.zeptomail.jp",
+    "api.zeptomail.com", "api.zeptomail.in", "api.zeptomail.eu",
+    "api.zeptomail.com.au", "api.zeptomail.jp", "api.zeptomail.com.cn",
   ]);
   if (apiUrl.protocol !== "https:" || !allowedHosts.has(apiUrl.hostname) ||
       apiUrl.pathname !== "/v1.1/email" || apiUrl.search || apiUrl.hash || apiUrl.port || apiUrl.username || apiUrl.password) {
