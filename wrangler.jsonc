@@ -133,6 +133,7 @@
         "PORTAL_TERMS_VERSION": "legal-kit-current",
         "MCP_AUTH_REQUIRED": "true",
         "APP_BASE_URL": "https://mcp.indrastra.com",
+        "GOOGLE_REDIRECT_URI": "https://mcp.indrastra.com/auth/google/callback",
         "COMMUNITY_DAILY_QUOTA": "10000",
         "INSTITUTIONAL_DAILY_QUOTA": "100000",
         "PARTNER_DAILY_QUOTA": "500000",
