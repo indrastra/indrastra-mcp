@@ -54,6 +54,50 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
           curl --fail-with-body --silent --show-error -X PUT "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules" -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" --data '[]' | jq -e '.success == true'
+      - name: Wait for Cron propagation and active harvest drain
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
+        run: |
+          # Cloudflare documents that Cron removal can take up to 15 minutes to propagate.
+          for attempt in $(seq 1 60); do
+            schedules="$(curl --fail-with-body --silent --show-error "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules" -H "Authorization: Bearer ${CF_API_TOKEN}")"
+            if echo "${schedules}" | jq -e '.success == true and ((.result.schedules // []) | length == 0)' >/dev/null; then
+              break
+            fi
+            if [ "${attempt}" -eq 60 ]; then
+              echo "Cron schedule removal did not become visible within 15 minutes."
+              exit 1
+            fi
+            sleep 15
+          done
+          sleep 900
+          node --input-type=module <<'NODE'
+          const endpoint = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/d1/database/${process.env.STAGING_D1_DATABASE_ID}/query`;
+          for (let attempt = 0; attempt < 20; attempt++) {
+            const response = await fetch(endpoint, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${process.env.CF_API_TOKEN}`,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({
+                sql: "SELECT COUNT(*) AS active FROM harvest_runs WHERE status = 'running' AND julianday(started_at) >= julianday('now', '-10 minutes')",
+                params: []
+              })
+            });
+            const payload = await response.json();
+            if (!response.ok || payload.success !== true) throw new Error("Could not verify active staging harvests.");
+            const active = Number(payload.result?.[0]?.results?.[0]?.active ?? -1);
+            if (active === 0) {
+              console.log("Cron propagation completed; no active staging harvest remains.");
+              process.exit(0);
+            }
+            await new Promise((resolve) => setTimeout(resolve, 15000));
+          }
+          throw new Error("Active staging harvests did not drain within five minutes.");
+          NODE
       - name: Apply staging D1 migrations
         id: migration
         uses: cloudflare/wrangler-action@v3
@@ -62,6 +106,7 @@ jobs:
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: d1 migrations apply indrastra-mcp-staging-db --env staging --remote
       - name: Deploy staging Worker
+        id: worker_deploy
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
@@ -299,8 +344,8 @@ jobs:
             oai_canonical_url_overlap: oaiOverlap
           }, null, 2));
           NODE
-      - name: Restore six-hour Cron after migration/deploy failure
-        if: always()
+      - name: Restore six-hour Cron after successful Worker deployment
+        if: always() && steps.worker_deploy.outcome == 'success'
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
