@@ -21,7 +21,7 @@ function shell(title: string, body: string, env: Env): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="origin">
 <title>${safeTitle} · IndraStra MCP</title>
 <style>
 :root{color-scheme:light;--ink:#172033;--muted:#5d687a;--blue:#0052D0;--line:#d7dfe9;--bg:#EFEFEF;--card:#fff}
