@@ -499,16 +499,27 @@ jobs:
           const d1 = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/d1/database/${process.env.STAGING_D1_DATABASE_ID}/query`;
           const api = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules`;
           const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-          const unpause = await fetch(d1, {
-            method: "POST",
-            headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              sql: `UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 0), updated_at = ? WHERE source = 'control' AND source_id = 'global'`,
-              params: [new Date().toISOString()]
-            })
-          });
-          const unpausePayload = await unpause.json();
-          if (!unpause.ok || unpausePayload.success !== true) throw new Error("Could not resume staging harvest intake.");
+          let intakeResumed = false;
+          for (let attempt = 0; attempt < 5; attempt++) {
+            try {
+              const unpause = await fetch(d1, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  sql: `UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 0), updated_at = ? WHERE source = 'control' AND source_id = 'global'`,
+                  params: [new Date().toISOString()]
+                })
+              });
+              const unpausePayload = await unpause.json();
+              if (!unpause.ok || unpausePayload.success !== true) throw new Error("D1 resume rejected");
+              intakeResumed = true;
+              break;
+            } catch (error) {
+              console.log(`D1 intake-resume attempt ${attempt + 1} failed: ${error instanceof Error ? error.name : "unknown"}`);
+              await sleep(10000);
+            }
+          }
+          if (!intakeResumed) throw new Error("Could not resume staging harvest intake after bounded retries.");
           for (let attempt = 0; attempt < 5; attempt++) {
             try {
               const update = await fetch(api, {
@@ -545,16 +556,27 @@ jobs:
           const d1 = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/d1/database/${process.env.STAGING_D1_DATABASE_ID}/query`;
           const api = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules`;
           const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-          const unpause = await fetch(d1, {
-            method: "POST",
-            headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              sql: `UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 0), updated_at = ? WHERE source = 'control' AND source_id = 'global'`,
-              params: [new Date().toISOString()]
-            })
-          });
-          const unpausePayload = await unpause.json();
-          if (!unpause.ok || unpausePayload.success !== true) throw new Error("Could not resume intake after a pre-migration drain failure.");
+          let intakeResumed = false;
+          for (let attempt = 0; attempt < 5; attempt++) {
+            try {
+              const unpause = await fetch(d1, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  sql: `UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 0), updated_at = ? WHERE source = 'control' AND source_id = 'global'`,
+                  params: [new Date().toISOString()]
+                })
+              });
+              const unpausePayload = await unpause.json();
+              if (!unpause.ok || unpausePayload.success !== true) throw new Error("D1 resume rejected");
+              intakeResumed = true;
+              break;
+            } catch (error) {
+              console.log(`D1 intake-resume attempt ${attempt + 1} failed: ${error instanceof Error ? error.name : "unknown"}`);
+              await sleep(10000);
+            }
+          }
+          if (!intakeResumed) throw new Error("Could not resume intake after a pre-migration drain failure and bounded retries.");
           for (let attempt = 0; attempt < 5; attempt++) {
             try {
               const update = await fetch(api, {
@@ -637,16 +659,27 @@ jobs:
           const d1 = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/d1/database/${process.env.STAGING_D1_DATABASE_ID}/query`;
           const api = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules`;
           const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-          const unpause = await fetch(d1, {
-            method: "POST",
-            headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              sql: `UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 0), updated_at = ? WHERE source = 'control' AND source_id = 'global'`,
-              params: [new Date().toISOString()]
-            })
-          });
-          const unpausePayload = await unpause.json();
-          if (!unpause.ok || unpausePayload.success !== true) throw new Error("Could not clear a pre-cutover harvest pause.");
+          let intakeResumed = false;
+          for (let attempt = 0; attempt < 5; attempt++) {
+            try {
+              const unpause = await fetch(d1, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  sql: `UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 0), updated_at = ? WHERE source = 'control' AND source_id = 'global'`,
+                  params: [new Date().toISOString()]
+                })
+              });
+              const unpausePayload = await unpause.json();
+              if (!unpause.ok || unpausePayload.success !== true) throw new Error("D1 resume rejected");
+              intakeResumed = true;
+              break;
+            } catch (error) {
+              console.log(`D1 intake-resume attempt ${attempt + 1} failed: ${error instanceof Error ? error.name : "unknown"}`);
+              await sleep(10000);
+            }
+          }
+          if (!intakeResumed) throw new Error("Could not clear a pre-cutover harvest pause after bounded retries.");
           for (let attempt = 0; attempt < 5; attempt++) {
             try {
               const update = await fetch(api, {
