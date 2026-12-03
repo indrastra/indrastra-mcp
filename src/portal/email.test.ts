@@ -168,6 +168,26 @@ describe("ZeptoMail integration", () => {
     });
   });
 
+  it("captures sanitised non-JSON provider error responses", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("<html>upstream failure for person@example.org</html>", { status: 500 }))
+      .mockResolvedValueOnce(new Response("<html>upstream failure for person@example.org</html>", { status: 500 }))
+      .mockResolvedValueOnce(new Response("<html>upstream failure for person@example.org</html>", { status: 500 }));
+    let caught: unknown;
+    try {
+      await sendPortalEmail({ ZEPTOMAIL_API_KEY: "test" } as Env,
+        "person@example.org", "Verify", "", "");
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(PortalEmailDeliveryError);
+    expect(caught).toMatchObject({
+      status: 500,
+      providerCode: null,
+      providerMessage: "<html>upstream failure for [email]</html>",
+    });
+  });
+
   it("captures provider error details after the final transient retry", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response("temporary", { status: 503 }))
