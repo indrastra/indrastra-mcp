@@ -197,7 +197,7 @@ jobs:
               "SELECT COALESCE(json_extract(checkpoint, '$.paused'), 0) AS paused, json_extract(checkpoint, '$.lock_token') AS lock_token, json_extract(checkpoint, '$.lock_expires_at') AS lock_expires_at FROM harvest_state WHERE source = 'control' AND source_id = 'global'"
             ))[0];
             const active = Number((await query(
-              "SELECT COUNT(*) AS active FROM harvest_runs WHERE status = 'running' AND julianday(started_at) >= julianday('now', '-10 minutes')"
+              "SELECT COUNT(*) AS active FROM harvest_runs WHERE status = 'running'"
             ))[0]?.active ?? -1);
             const lockExpiry = control?.lock_expires_at ? Date.parse(control.lock_expires_at) : Number.NaN;
             const lockActive = Boolean(control?.lock_token) && (!Number.isFinite(lockExpiry) || lockExpiry > Date.now());
