@@ -127,6 +127,25 @@ describe("registry response budgets", () => {
     expect(fetchMock.mock.calls.every((call) => (call[1] as RequestInit).redirect === "manual")).toBe(true);
   });
 
+  it("reduces the default Blogger page size all the way to one item", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 200, headers: { "content-type": "application/atom+xml", "content-length": "1200000" } }))
+      .mockResolvedValueOnce(new Response(null, { status: 200, headers: { "content-type": "application/atom+xml", "content-length": "1200000" } }))
+      .mockResolvedValueOnce(new Response(null, { status: 200, headers: { "content-type": "application/atom+xml", "content-length": "1200000" } }))
+      .mockResolvedValueOnce(new Response(null, { status: 200, headers: { "content-type": "application/atom+xml", "content-length": "1200000" } }))
+      .mockResolvedValueOnce(new Response(null, { status: 200, headers: { "content-type": "application/atom+xml", "content-length": "1200000" } }))
+      .mockResolvedValueOnce(new Response("<feed><entry><title>single item</title></entry></feed>", {
+        status: 200, headers: { "content-type": "application/atom+xml" },
+      }));
+
+    const xml = await fetchRegistryFeed("https://www.indrastra.com/feeds/posts/default?alt=atom");
+
+    expect(xml).toContain("single item");
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(fetchMock.mock.calls.map(([url]) => new URL(String(url)).searchParams.get("max-results")))
+      .toEqual(["50", "25", "12", "6", "3", "1"]);
+  });
+
   it("uses updated-min after Blogger archive completion and follows incremental pages", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response(
