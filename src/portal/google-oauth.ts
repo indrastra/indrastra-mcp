@@ -308,21 +308,15 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
     if (transaction.intent !== "register" || !transaction.full_name || !transaction.access_purpose ||
         !transaction.terms_version || !transaction.terms_accepted_at) return redirect("/register?notice=registration_required");
     const accountId = crypto.randomUUID();
-    await env.DB.prepare(
-      `INSERT INTO accounts
-       (id, email, full_name, organization, access_purpose, status, tier, terms_version, terms_accepted_at, created_at, updated_at, verified_at)
-       VALUES (?, ?, ?, ?, ?, 'active', 'community', ?, ?, ?, ?, ?)`,
-    ).bind(
-      accountId, email, transaction.full_name, transaction.organization, transaction.access_purpose,
-      transaction.terms_version, transaction.terms_accepted_at, timestamp, timestamp, timestamp,
-    ).run();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO accounts (id, email, full_name, organization, access_purpose, status, tier, terms_version, terms_accepted_at, created_at, updated_at, verified_at) VALUES (?, ?, ?, ?, ?, 'active', 'community', ?, ?, ?, ?, ?)")
+        .bind(accountId, email, transaction.full_name, transaction.organization, transaction.access_purpose, transaction.terms_version, transaction.terms_accepted_at, timestamp, timestamp, timestamp),
+      env.DB.prepare("INSERT INTO google_identities (google_sub, account_id, email_at_link, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)")
+        .bind(claims.sub!, accountId, email, timestamp, timestamp),
+      env.DB.prepare("INSERT INTO account_events (account_id, event_type, metadata_json, created_at) VALUES (?, 'account_registered_google', '{}', ?)")
+        .bind(accountId, timestamp),
+    ]);
     account = { id: accountId, email, full_name: transaction.full_name, organization: transaction.organization, status: "active", tier: "community" };
-    await env.DB.prepare(
-      "INSERT INTO google_identities (google_sub, account_id, email_at_link, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)",
-    ).bind(claims.sub!, accountId, email, timestamp, timestamp).run();
-    await env.DB.prepare(
-      "INSERT INTO account_events (account_id, event_type, metadata_json, created_at) VALUES (?, 'account_registered_google', '{}', ?)",
-    ).bind(accountId, timestamp).run();
   } else {
     if (account.email.toLowerCase() !== email) return page("The Google account email does not match the linked IndraStra account.", 403);
     const existingIdentity = await env.DB.prepare("SELECT account_id FROM google_identities WHERE google_sub = ? LIMIT 1")
