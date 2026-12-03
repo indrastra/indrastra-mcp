@@ -65,7 +65,7 @@ describe("portal authentication", () => {
     expect(prepared).toHaveLength(3);
     expect(prepared[0].sql).toContain("INSERT INTO account_daily_usage");
     expect(prepared[0].sql).toContain("RETURNING request_count");
-    expect(prepared[0].values).toEqual(["account-1", expect.any(String), expect.any(String), "token-1", 10_000]);
+    expect(prepared[0].values).toEqual(["account-1", expect.any(String), expect.any(String), "token-1", expect.any(String), 10_000]);
     expect(prepared[0].sql).toContain("WHERE EXISTS (SELECT 1 FROM api_tokens");
     expect(prepared[1].sql).toContain("changes() > 0");
     expect(prepared[2].sql).toContain("INSERT INTO api_token_usage");
