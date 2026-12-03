@@ -9,9 +9,45 @@ export class PortalEmailNotConfiguredError extends Error {
 }
 
 export class PortalEmailDeliveryError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly providerCode: string | null = null,
+    readonly providerMessage: string | null = null,
+  ) {
     super(`Transactional email provider returned HTTP ${status}.`);
     this.name = "PortalEmailDeliveryError";
+  }
+}
+
+function safeProviderDetail(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  return value
+    .replace(/[\\r\\n\\t]+/g, " ")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email]")
+    .replace(/https?:\\/\\/\\S+/gi, "[url]")
+    .replace(/(?:Zoho-enczapikey|Bearer)\\s+\\S+/gi, "[credential]")
+    .replace(/\\b[A-Za-z0-9_-]{32,}\\b/g, "[redacted]")
+    .slice(0, 240);
+}
+
+function providerErrorDetails(body: string): { code: string | null; message: string | null } {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (!parsed || typeof parsed !== "object") return { code: null, message: null };
+    const record = parsed as Record<string, unknown>;
+    const nested = record.error && typeof record.error === "object"
+      ? record.error as Record<string, unknown>
+      : {};
+    const code = [record.code, record.error_code, nested.code, nested.error_code]
+      .find((item): item is string | number => typeof item === "string" || typeof item === "number");
+    const message = [record.message, record.error_message, record.details, nested.message, nested.error_message]
+      .find((item): item is string => typeof item === "string");
+    return {
+      code: code === undefined ? null : String(code).slice(0, 80),
+      message: safeProviderDetail(message),
+    };
+  } catch {
+    return { code: null, message: null };
   }
 }
 
@@ -82,10 +118,13 @@ export async function sendPortalEmail(
       // inside the retry boundary and reuse the same idempotency key and body.
       const errorBody = await response.text();
       if (/TM_7001|Duplicate idempotency key/i.test(errorBody)) return;
+      const providerError = providerErrorDetails(errorBody);
       if (!transientStatuses.has(response.status)) {
-        throw new PortalEmailDeliveryError(response.status);
+        throw new PortalEmailDeliveryError(response.status, providerError.code, providerError.message);
       }
-      if (attempt === 2) throw new PortalEmailDeliveryError(response.status);
+      if (attempt === 2) {
+        throw new PortalEmailDeliveryError(response.status, providerError.code, providerError.message);
+      }
     } catch (error) {
       if (error instanceof PortalEmailDeliveryError) throw error;
       if (attempt === 2) {
