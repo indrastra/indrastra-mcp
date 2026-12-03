@@ -39,6 +39,10 @@ INSERT INTO harvest_runs (source, started_at, completed_at, status, records_seen
 VALUES ('atom', '2026-11-30T00:00:00Z', '2026-11-30T00:01:00Z', 'success', 1, 1, 0, NULL)
 """)
 DB.execute("""
+INSERT INTO harvest_runs (source, started_at, completed_at, status, records_seen, records_added, records_updated, error_message)
+VALUES ('atom', '2026-11-30T06:00:00Z', '2026-11-30T06:05:00Z', 'failed', 0, 0, 0, 'simulated failure')
+""")
+DB.execute("""
 INSERT INTO harvest_state (source, checkpoint, last_success_at, updated_at)
 VALUES ('atom', 'start-index=451', '2026-11-30T00:01:00Z', '2026-11-30T00:01:00Z')
 """)
@@ -89,12 +93,14 @@ DB.executescript((ROOT / "migrations" / "0006_blogger_ingestion_watermark.sql").
 DB.executescript((ROOT / "migrations" / "0007_api_token_expiry.sql").read_text())
 DB.executescript((ROOT / "migrations" / "0008_google_oauth.sql").read_text())
 DB.executescript((ROOT / "migrations" / "0009_google_oauth_browser_binding.sql").read_text())
+DB.executescript((ROOT / "migrations" / "0010_blogger_scan_watermark.sql").read_text())
 
 # The initial watermark is backfilled from the prior run start, not its completion time.
 watermark = DB.execute(
     "SELECT ingestion_watermark FROM harvest_state WHERE source='atom' AND source_id='indrastra-blog'"
 ).fetchone()[0]
 assert watermark == "2026-11-30T00:00:00Z", f"Unexpected Blogger ingestion watermark: {watermark}"
+assert DB.execute("SELECT ingestion_scan_started_at FROM harvest_state WHERE source='atom' AND source_id='indrastra-blog'").fetchone()[0] is None
 
 portal_tables = {
     row[0] for row in DB.execute(
@@ -186,5 +192,5 @@ for table in ("email_action_tokens", "account_sessions", "api_tokens", "api_toke
     assert DB.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0, f"{table} did not cascade"
 assert DB.execute("SELECT account_id FROM account_events WHERE event_type='test_event'").fetchone()[0] is None
 
-print("Migrations 0003 through 0009 fixture validation: PASS")
-print("Preserved article rowids, metadata, content, source/run/state mapping, Blogger ingestion watermark backfill, FTS rebuild, FTS triggers, and portal schema constraints, Google identity uniqueness, OAuth transaction storage, and browser-binding migration.")
+print("Migrations 0003 through 0010 fixture validation: PASS")
+print("Preserved article rowids, metadata, content, source/run/state mapping, Blogger ingestion watermark backfill, FTS rebuild, FTS triggers, and portal schema constraints, Google identity uniqueness, OAuth transaction storage, browser-binding migration, and resumable Blogger scan watermark storage.")
