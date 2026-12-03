@@ -86,7 +86,8 @@ assert state["source_id"] == "indrastra-blog" and state["checkpoint"] == "start-
 DB.executescript((ROOT / "migrations" / "0004_registration_portal.sql").read_text())
 DB.executescript((ROOT / "migrations" / "0005_account_daily_quotas.sql").read_text())
 DB.executescript((ROOT / "migrations" / "0006_blogger_ingestion_watermark.sql").read_text())
-DB.executescript((ROOT / "migrations" / "0007_google_oauth.sql").read_text())
+DB.executescript((ROOT / "migrations" / "0007_api_token_expiry.sql").read_text())
+DB.executescript((ROOT / "migrations" / "0008_google_oauth.sql").read_text())
 
 # The initial watermark is backfilled from the prior run start, not its completion time.
 watermark = DB.execute(
@@ -184,5 +185,5 @@ for table in ("email_action_tokens", "account_sessions", "api_tokens", "api_toke
     assert DB.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0, f"{table} did not cascade"
 assert DB.execute("SELECT account_id FROM account_events WHERE event_type='test_event'").fetchone()[0] is None
 
-print("Migrations 0003, 0004, 0005, 0006 and 0007 fixture validation: PASS")
+print("Migrations 0003, 0004, 0005, 0006, 0007 and 0008 fixture validation: PASS")
 print("Preserved article rowids, metadata, content, source/run/state mapping, Blogger ingestion watermark backfill, FTS rebuild, FTS triggers, and portal schema constraints, Google identity uniqueness and OAuth transaction storage.")
