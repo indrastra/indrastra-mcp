@@ -1,3 +1,4 @@
+# Staging deployment workflow; updated to trigger a fresh staging run after the cPaaS test correction.
 name: Deploy Staging
 
 on:
