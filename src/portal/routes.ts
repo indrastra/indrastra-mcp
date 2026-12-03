@@ -310,6 +310,8 @@ async function handleVerify(request: Request, env: Env): Promise<Response> {
     } catch (error) {
       await audit(env, account.id, "account_activation_notification_failed", {
         provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
+        provider_code: error instanceof PortalEmailDeliveryError ? error.providerCode : null,
+        provider_message: error instanceof PortalEmailDeliveryError ? error.providerMessage : null,
         error_type: error instanceof Error ? error.name : "unknown",
       });
     }
@@ -344,6 +346,8 @@ async function handleLoginRequest(request: Request, env: Env): Promise<Response>
       }
       await safeAudit(env, account.id, "login_email_failed", {
         provider_status: error instanceof PortalEmailDeliveryError ? error.status : null,
+        provider_code: error instanceof PortalEmailDeliveryError ? error.providerCode : null,
+        provider_message: error instanceof PortalEmailDeliveryError ? error.providerMessage : null,
         error_type: error instanceof Error ? error.name : "unknown",
       });
       return htmlResponse(loginPage(env, "If an active account exists for this address, a sign-in link will arrive shortly."), 202);
