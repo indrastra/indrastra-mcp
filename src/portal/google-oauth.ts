@@ -293,12 +293,13 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
   }
   const linked = await env.DB.prepare("SELECT account_id FROM google_identities WHERE google_sub = ? LIMIT 1")
     .bind(claims.sub!).first<{ account_id: string }>();
-  let account = linked
-    ? await env.DB.prepare("SELECT id, email, full_name, organization, status, tier FROM accounts WHERE id = ? LIMIT 1")
-        .bind(linked.account_id).first<{ id: string; email: string; full_name: string; organization: string | null; status: string; tier: PortalAccountTier }>()
-    : await env.DB.prepare("SELECT id, email, full_name, organization, status, tier FROM accounts WHERE email = ? LIMIT 1")
-        .bind(email).first<{ id: string; email: string; full_name: string; organization: string | null; status: string; tier: PortalAccountTier }>();
-
+  const accountById = (id: string) => env.DB.prepare("SELECT id, email, full_name, organization, status, tier FROM accounts WHERE id = ? LIMIT 1")
+    .bind(id).first<{ id: string; email: string; full_name: string; organization: string | null; status: string; tier: PortalAccountTier }>();
+  const accountByEmail = () => env.DB.prepare("SELECT id, email, full_name, organization, status, tier FROM accounts WHERE email = ? LIMIT 1")
+    .bind(email).first<{ id: string; email: string; full_name: string; organization: string | null; status: string; tier: PortalAccountTier }>();
+  let account = linked ? await accountById(linked.account_id) : await accountByEmail();
+  const domain = email.split("@")[1] ?? "";
+  const googleControlsEmail = domain === "gmail.com" || domain === "googlemail.com" || Boolean(claims.hd && claims.hd.toLowerCase() === domain);
   if (transaction.intent === "login" && !account) return redirect("/register?notice=account_required");
   if (account?.status === "suspended") return page("This account is suspended. Contact IndraStra support.", 403);
 
