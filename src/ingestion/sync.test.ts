@@ -462,6 +462,7 @@ describe("Blogger edits during an incremental harvest", () => {
     const DB = {
       prepare(sql: string) {
         const statement = (values: unknown[] = []) => ({
+          values,
           bind: (...nextValues: unknown[]) => statement(nextValues),
           first: async () => {
             if (sql.includes("SELECT checkpoint FROM harvest_state")) return { checkpoint: "DONE" };
