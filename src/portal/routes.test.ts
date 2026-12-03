@@ -101,17 +101,17 @@ describe("portal routes", () => {
     expect(statements.some((sql) => sql.includes("INSERT INTO api_tokens"))).toBe(false);
   });
 
-  it("rejects cross-origin form submissions", async () => {
+  it("rejects cross-origin Google registration submissions", async () => {
     const response = await handlePortalRequest(
-      new Request("https://mcp.example.test/api/register", {
+      new Request("https://mcp.example.test/auth/google/start", {
         method: "POST",
         headers: {
           Origin: "https://attacker.example",
           "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: "full_name=Test+User",
+        body: "full_name=Test+User&purpose=Research+testing&terms=yes",
       }),
-      testEnv(),
+      testEnv({ GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret" }),
     );
     expect(response?.status).toBe(403);
   });
