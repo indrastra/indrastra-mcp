@@ -279,6 +279,33 @@ describe("MCP API token access control", () => {
   });
 });
 
+describe("staging harvest maintenance control", () => {
+  it("rejects manual harvest requests while maintenance pause is active", async () => {
+    const DB = {
+      prepare: (sql: string) => ({
+        bind: () => ({
+          run: async () => ({ success: true, meta: { changes: 1 } }),
+          first: async () => sql.includes("COALESCE(json_extract(checkpoint, '$.paused'), 0) AS paused")
+            ? { paused: 1, lock_token: null, lock_expires_at: null }
+            : null,
+        }),
+      }),
+    } as unknown as D1Database;
+    const env = {
+      ...makeEnv(),
+      DB,
+      DEPLOYMENT_STAGE: "staging",
+      HARVEST_TRIGGER_TOKEN: "test-harvest-trigger",
+    };
+    const response = await worker.fetch(new Request("https://mcp.test/admin/harvest", {
+      method: "POST",
+      headers: { Authorization: "Bearer test-harvest-trigger" },
+    }), env, ctx);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: "Harvest intake is paused for maintenance." });
+  });
+});
+
 describe("MCP HTTP transport acceptance", () => {
   it("accepts protocol initialization over the deployed /mcp route", async () => {
     const { response, payload, raw } = await postRpc("initialize", 1, {

@@ -48,80 +48,164 @@ jobs:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: whoami
-      - name: Pause staging Cron during schema migration
-        id: pause_cron
-        env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-        run: |
-          curl --fail-with-body --silent --show-error -X PUT "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules" -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" --data '[]' | jq -e '.success == true'
-      - name: Wait for Cron propagation and active harvest drain
-        env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
-        run: |
-          # Cloudflare documents that Cron removal can take up to 15 minutes to propagate.
-          for attempt in $(seq 1 60); do
-            schedules="$(curl --fail-with-body --silent --show-error "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules" -H "Authorization: Bearer ${CF_API_TOKEN}")"
-            if echo "${schedules}" | jq -e '.success == true and ((.result.schedules // []) | length == 0)' >/dev/null; then
-              break
-            fi
-            if [ "${attempt}" -eq 60 ]; then
-              echo "Cron schedule removal did not become visible within 15 minutes."
-              exit 1
-            fi
-            sleep 15
-          done
-          sleep 900
-          node --input-type=module <<'NODE'
-          const endpoint = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/d1/database/${process.env.STAGING_D1_DATABASE_ID}/query`;
-          for (let attempt = 0; attempt < 20; attempt++) {
-            const response = await fetch(endpoint, {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${process.env.CF_API_TOKEN}`,
-                "Content-Type": "application/json"
-              },
-              body: JSON.stringify({
-                sql: "SELECT COUNT(*) AS active FROM harvest_runs WHERE status = 'running' AND julianday(started_at) >= julianday('now', '-10 minutes')",
-                params: []
-              })
-            });
-            const payload = await response.json();
-            if (!response.ok || payload.success !== true) throw new Error("Could not verify active staging harvests.");
-            const active = Number(payload.result?.[0]?.results?.[0]?.active ?? -1);
-            if (active === 0) {
-              console.log("Cron propagation completed; no active staging harvest remains.");
-              process.exit(0);
-            }
-            await new Promise((resolve) => setTimeout(resolve, 15000));
-          }
-          throw new Error("Active staging harvests did not drain within five minutes.");
-          NODE
-      - name: Apply staging D1 migrations
-        id: migration
+      - name: Apply backward-compatible staging migrations
+        id: preflight_migration
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: ${{ secrets.CF_API_TOKEN }}
-          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          apiToken: \${{ secrets.CF_API_TOKEN }}
+          accountId: \${{ secrets.CF_ACCOUNT_ID }}
           command: d1 migrations apply indrastra-mcp-staging-db --env staging --remote
-      - name: Deploy staging Worker
-        id: worker_deploy
+      - name: Initialize harvest control row
+        env:
+          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint = \`https://api.cloudflare.com/client/v4/accounts/\${process.env.CF_ACCOUNT_ID}/d1/database/\${process.env.STAGING_D1_DATABASE_ID}/query\`;
+          const response = await fetch(endpoint, {
+            method: "POST",
+            headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sql: \`INSERT OR IGNORE INTO harvest_state (source, source_id, checkpoint, updated_at)
+                    VALUES ('control', 'global', '{"paused":0,"lock_token":null,"lock_expires_at":null}', CURRENT_TIMESTAMP)\`,
+              params: []
+            })
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.success !== true) throw new Error("Could not initialize the staging harvest control row.");
+          NODE
+      - name: Deploy lock-aware staging Worker before cutover
+        id: worker_predeploy
         continue-on-error: true
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: ${{ secrets.CF_API_TOKEN }}
-          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          apiToken: \${{ secrets.CF_API_TOKEN }}
+          accountId: \${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env staging
-      - name: Retry staging Worker deployment after migration
-        id: worker_recovery
-        if: steps.migration.outcome == 'success' && steps.worker_deploy.outcome == 'failure'
+      - name: Retry lock-aware Worker deployment
+        id: worker_predeploy_recovery
+        if: steps.preflight_migration.outcome == 'success' && steps.worker_predeploy.outcome == 'failure'
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: ${{ secrets.CF_API_TOKEN }}
-          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          apiToken: \${{ secrets.CF_API_TOKEN }}
+          accountId: \${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env staging
+      - name: Pause harvest intake in D1
+        id: harvest_pause
+        if: steps.worker_predeploy.outcome == 'success' || steps.worker_predeploy_recovery.outcome == 'success'
+        env:
+          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint = \`https://api.cloudflare.com/client/v4/accounts/\${process.env.CF_ACCOUNT_ID}/d1/database/\${process.env.STAGING_D1_DATABASE_ID}/query\`;
+          const response = await fetch(endpoint, {
+            method: "POST",
+            headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sql: \`UPDATE harvest_state
+                    SET checkpoint = json_set(checkpoint, '$.paused', 1), updated_at = ?
+                    WHERE source = 'control' AND source_id = 'global'
+                    RETURNING source_id\`,
+              params: [new Date().toISOString()]
+            })
+          });
+          const payload = await response.json();
+          const rows = payload.result?.[0]?.results ?? [];
+          if (!response.ok || payload.success !== true || rows.length !== 1) {
+            throw new Error("Could not pause staging harvest intake.");
+          }
+          console.log("Staging harvest intake is paused.");
+          NODE
+      - name: Pause staging Cron
+        id: pause_cron
+        if: steps.harvest_pause.outcome == 'success'
+        env:
+          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint = \`https://api.cloudflare.com/client/v4/accounts/\${process.env.CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules\`;
+          const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+          for (let attempt = 0; attempt < 5; attempt++) {
+            try {
+              const update = await fetch(endpoint, {
+                method: "PUT",
+                headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\`, "Content-Type": "application/json" },
+                body: "[]"
+              });
+              const result = await update.json();
+              if (!update.ok || result.success !== true) throw new Error("Cron pause update rejected");
+              for (let check = 0; check < 6; check++) {
+                const current = await fetch(endpoint, { headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\` } });
+                const payload = await current.json();
+                if (current.ok && payload.success === true && (payload.result?.schedules ?? []).length === 0) {
+                  console.log("Confirmed staging Cron is paused.");
+                  process.exit(0);
+                }
+                await sleep(5000);
+              }
+            } catch (error) {
+              console.log(\`Cron pause attempt \${attempt + 1} failed: \${error instanceof Error ? error.name : "unknown"}\`);
+            }
+            await sleep(10000);
+          }
+          throw new Error("Could not confirm staging Cron pause.");
+          NODE
+      - name: Wait for Cron removal and harvest lease drain
+        id: harvest_drain
+        if: steps.harvest_pause.outcome == 'success' && steps.pause_cron.outcome == 'success'
+        env:
+          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
+        run: |
+          node --input-type=module <<'NODE'
+          const api = \`https://api.cloudflare.com/client/v4/accounts/\${process.env.CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules\`;
+          const d1 = \`https://api.cloudflare.com/client/v4/accounts/\${process.env.CF_ACCOUNT_ID}/d1/database/\${process.env.STAGING_D1_DATABASE_ID}/query\`;
+          const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+          async function query(sql) {
+            const response = await fetch(d1, {
+              method: "POST",
+              headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\`, "Content-Type": "application/json" },
+              body: JSON.stringify({ sql, params: [] })
+            });
+            const payload = await response.json();
+            if (!response.ok || payload.success !== true) throw new Error("D1 harvest-drain query failed.");
+            return payload.result?.[0]?.results ?? [];
+          }
+          let cronRemoved = false;
+          for (let attempt = 0; attempt < 12; attempt++) {
+            const response = await fetch(api, { headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\` } });
+            const payload = await response.json();
+            if (response.ok && payload.success === true && (payload.result?.schedules ?? []).length === 0) {
+              cronRemoved = true;
+              break;
+            }
+            await sleep(5000);
+          }
+          if (!cronRemoved) throw new Error("Staging Cron removal was not confirmed.");
+          // Allow in-flight requests on the previous Worker version to finish.
+          await sleep(60000);
+          for (let attempt = 0; attempt < 20; attempt++) {
+            const control = (await query(
+              "SELECT COALESCE(json_extract(checkpoint, '$.paused'), 0) AS paused, json_extract(checkpoint, '$.lock_token') AS lock_token, json_extract(checkpoint, '$.lock_expires_at') AS lock_expires_at FROM harvest_state WHERE source = 'control' AND source_id = 'global'"
+            ))[0];
+            const active = Number((await query(
+              "SELECT COUNT(*) AS active FROM harvest_runs WHERE status = 'running' AND julianday(started_at) >= julianday('now', '-10 minutes')"
+            ))[0]?.active ?? -1);
+            const lockExpiry = control?.lock_expires_at ? Date.parse(control.lock_expires_at) : Number.NaN;
+            const lockActive = Boolean(control?.lock_token) && (!Number.isFinite(lockExpiry) || lockExpiry > Date.now());
+            if (Number(control?.paused) === 1 && !lockActive && active === 0) {
+              console.log("Harvest intake is paused and all harvest writers have drained.");
+              process.exit(0);
+            }
+            await sleep(15000);
+          }
+          throw new Error("Harvest lease or active D1 harvest records did not drain.");
+          NODE
       - name: Verify staging Worker and branding
         run: |
           curl --fail-with-body --silent --show-error --retry 5 --retry-delay 3 "https://indrastra-mcp-staging.indrastra1.workers.dev/health" | jq -e '.status == "available" and .stage == "staging"'
@@ -354,51 +438,141 @@ jobs:
             oai_canonical_url_overlap: oaiOverlap
           }, null, 2));
           NODE
-      - name: Restore six-hour Cron after successful Worker deployment
-        if: always() && (steps.worker_deploy.outcome == 'success' || steps.worker_recovery.outcome == 'success')
+      - name: Restore harvest intake and Cron after successful staging acceptance
+        if: success() && steps.harvest_pause.outcome == 'success' && steps.harvest_drain.outcome == 'success'
         env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
         run: |
-          api="https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules"
-          for attempt in $(seq 1 5); do
-            update="$(curl --fail-with-body --silent --show-error -X PUT "${api}" -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" --data '[{"cron":"0 */6 * * *"}]')"
-            echo "${update}" | jq -e '.success == true' >/dev/null
-            for verify_attempt in $(seq 1 6); do
-              current="$(curl --fail-with-body --silent --show-error "${api}" -H "Authorization: Bearer ${CF_API_TOKEN}")"
-              if echo "${current}" | jq -e '.success == true and any(.result.schedules[]?; .cron == "0 */6 * * *")' >/dev/null; then
-                echo "Confirmed six-hour staging Cron schedule."
-                exit 0
-              fi
-              sleep 5
-            done
-            sleep 10
-          done
-          echo "Could not confirm the six-hour staging Cron schedule after restoration."
-          exit 1
-
-      - name: Keep staging Cron paused after a failed deployment
-        if: failure() && steps.pause_cron.outcome != 'skipped'
+          node --input-type=module <<'NODE'
+          const d1 = \`https://api.cloudflare.com/client/v4/accounts/\${process.env.CF_ACCOUNT_ID}/d1/database/\${process.env.STAGING_D1_DATABASE_ID}/query\`;
+          const api = \`https://api.cloudflare.com/client/v4/accounts/\${process.env.CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules\`;
+          const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+          const unpause = await fetch(d1, {
+            method: "POST",
+            headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sql: \`UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 0, '$.lock_token', NULL, '$.lock_expires_at', NULL), updated_at = ? WHERE source = 'control' AND source_id = 'global'\`,
+              params: [new Date().toISOString()]
+            })
+          });
+          const unpausePayload = await unpause.json();
+          if (!unpause.ok || unpausePayload.success !== true) throw new Error("Could not resume staging harvest intake.");
+          for (let attempt = 0; attempt < 5; attempt++) {
+            try {
+              const update = await fetch(api, {
+                method: "PUT",
+                headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\`, "Content-Type": "application/json" },
+                body: JSON.stringify([{ cron: "0 */6 * * *" }])
+              });
+              const result = await update.json();
+              if (!update.ok || result.success !== true) throw new Error("Cron restore update rejected");
+              for (let check = 0; check < 6; check++) {
+                const current = await fetch(api, { headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\` } });
+                const payload = await current.json();
+                if (current.ok && payload.success === true && (payload.result?.schedules ?? []).some((item) => item.cron === "0 */6 * * *")) {
+                  console.log("Confirmed six-hour staging Cron schedule and harvest intake.");
+                  process.exit(0);
+                }
+                await sleep(5000);
+              }
+            } catch (error) {
+              console.log(\`Cron restore attempt \${attempt + 1} failed: \${error instanceof Error ? error.name : "unknown"}\`);
+            }
+            await sleep(10000);
+          }
+          throw new Error("Could not confirm the six-hour staging Cron schedule after restoration.");
+          NODE
+      - name: Restore harvest intake and Cron after pre-migration drain failure
+        if: failure() && steps.harvest_pause.outcome == 'success' && (steps.pause_cron.outcome == 'failure' || steps.harvest_drain.outcome == 'failure')
         env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
         run: |
-          api="https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules"
-          for attempt in $(seq 1 5); do
-            if update="$(curl --fail-with-body --silent --show-error -X PUT "${api}" -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" --data '[]' 2>/dev/null)"; then
-              if echo "${update}" | jq -e '.success == true' >/dev/null; then
-                for verify_attempt in $(seq 1 6); do
-                  if current="$(curl --fail-with-body --silent --show-error "${api}" -H "Authorization: Bearer ${CF_API_TOKEN}" 2>/dev/null)"; then
-                    if echo "${current}" | jq -e '.success == true and ((.result.schedules // []) | length == 0)' >/dev/null; then
-                      echo "Confirmed staging Cron remains paused after failed deployment."
-                      exit 0
-                    fi
-                  fi
-                  sleep 5
-                done
-              fi
-            fi
-            sleep 10
-          done
-          echo "ERROR: Could not confirm staging Cron is paused after failed deployment."
-          exit 1
+          node --input-type=module <<'NODE'
+          const d1 = \`https://api.cloudflare.com/client/v4/accounts/\${process.env.CF_ACCOUNT_ID}/d1/database/\${process.env.STAGING_D1_DATABASE_ID}/query\`;
+          const api = \`https://api.cloudflare.com/client/v4/accounts/\${process.env.CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules\`;
+          const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+          const unpause = await fetch(d1, {
+            method: "POST",
+            headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sql: \`UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 0, '$.lock_token', NULL, '$.lock_expires_at', NULL), updated_at = ? WHERE source = 'control' AND source_id = 'global'\`,
+              params: [new Date().toISOString()]
+            })
+          });
+          const unpausePayload = await unpause.json();
+          if (!unpause.ok || unpausePayload.success !== true) throw new Error("Could not resume intake after a pre-migration drain failure.");
+          for (let attempt = 0; attempt < 5; attempt++) {
+            try {
+              const update = await fetch(api, {
+                method: "PUT",
+                headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\`, "Content-Type": "application/json" },
+                body: JSON.stringify([{ cron: "0 */6 * * *" }])
+              });
+              const result = await update.json();
+              if (!update.ok || result.success !== true) throw new Error("Cron restore update rejected");
+              for (let check = 0; check < 6; check++) {
+                const current = await fetch(api, { headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\` } });
+                const payload = await current.json();
+                if (current.ok && payload.success === true && (payload.result?.schedules ?? []).some((item) => item.cron === "0 */6 * * *")) {
+                  console.log("Restored Cron after a drain failure; no incompatible migration was attempted.");
+                  process.exit(0);
+                }
+                await sleep(5000);
+              }
+            } catch (error) {
+              console.log(\`Cron recovery attempt \${attempt + 1} failed: \${error instanceof Error ? error.name : "unknown"}\`);
+            }
+            await sleep(10000);
+          }
+          throw new Error("Could not restore Cron after a pre-migration drain failure.");
+          NODE
+      - name: Keep harvest intake and Cron paused after failed post-drain acceptance
+        if: failure() && steps.harvest_pause.outcome == 'success' && steps.harvest_drain.outcome == 'success'
+        env:
+          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
+        run: |
+          node --input-type=module <<'NODE'
+          const d1 = \`https://api.cloudflare.com/client/v4/accounts/\${process.env.CF_ACCOUNT_ID}/d1/database/\${process.env.STAGING_D1_DATABASE_ID}/query\`;
+          const api = \`https://api.cloudflare.com/client/v4/accounts/\${process.env.CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules\`;
+          const pause = await fetch(d1, {
+            method: "POST",
+            headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sql: \`UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 1), updated_at = ? WHERE source = 'control' AND source_id = 'global'\`,
+              params: [new Date().toISOString()]
+            })
+          });
+          const pausePayload = await pause.json();
+          if (!pause.ok || pausePayload.success !== true) throw new Error("Could not re-pause harvest intake after failed acceptance.");
+          const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+          for (let attempt = 0; attempt < 5; attempt++) {
+            try {
+              const update = await fetch(api, {
+                method: "PUT",
+                headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\`, "Content-Type": "application/json" },
+                body: "[]"
+              });
+              const result = await update.json();
+              if (!update.ok || result.success !== true) throw new Error("Cron pause update rejected");
+              for (let check = 0; check < 6; check++) {
+                const current = await fetch(api, { headers: { Authorization: \`Bearer \${process.env.CF_API_TOKEN}\` } });
+                const payload = await current.json();
+                if (current.ok && payload.success === true && (payload.result?.schedules ?? []).length === 0) {
+                  console.log("Confirmed Cron and harvest intake remain paused after failed acceptance.");
+                  process.exit(0);
+                }
+                await sleep(5000);
+              }
+            } catch (error) {
+              console.log(\`Cron pause recovery attempt \${attempt + 1} failed: \${error instanceof Error ? error.name : "unknown"}\`);
+            }
+            await sleep(10000);
+          }
+          throw new Error("Could not confirm Cron remains paused after failed acceptance.");
+          NODE

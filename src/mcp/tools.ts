@@ -217,7 +217,7 @@ export function registerTools(server: McpServer, env: Env): void {
         "SELECT id, source, source_id, started_at, completed_at, status, records_seen, records_added, records_updated, error_message FROM harvest_runs ORDER BY started_at DESC LIMIT ?",
       ).bind(limit).all();
       const state = await env.DB.prepare(
-        "SELECT source, source_id, checkpoint, last_success_at, updated_at FROM harvest_state ORDER BY source, source_id",
+        "SELECT source, source_id, checkpoint, last_success_at, updated_at FROM harvest_state WHERE source != 'control' ORDER BY source, source_id",
       ).all();
       return {
         content: [{

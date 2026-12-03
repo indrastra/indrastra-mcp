@@ -14,7 +14,18 @@ vi.mock("./sync", () => ({
   harvestRegistryOaiPmh: (...args: unknown[]) => harvestRegistryOaiPmh(...args),
 }));
 
-const env = { DB: {} } as unknown as Env;
+const env = {
+  DB: {
+    prepare: (sql: string) => ({
+      bind: (...values: unknown[]) => ({
+        run: async () => ({ success: true, meta: { changes: 1 } }),
+        first: async () => sql.includes("RETURNING json_extract(checkpoint, '$.lock_token') AS lock_token")
+          ? { lock_token: values[0] }
+          : null,
+      }),
+    }),
+  },
+} as unknown as Env;
 
 describe("source interval scheduling", () => {
   const now = Date.parse("2026-12-02T12:00:00.000Z");
@@ -41,6 +52,30 @@ describe("source interval scheduling", () => {
 describe("registry harvest dispatcher", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("does not dispatch new harvests while maintenance is paused", async () => {
+    const pausedEnv = {
+      DB: {
+        prepare: (sql: string) => ({
+          bind: (...values: unknown[]) => ({
+            run: async () => ({ success: true, meta: { changes: 1 } }),
+            first: async () => {
+              if (sql.includes("RETURNING json_extract(checkpoint, '$.lock_token') AS lock_token")) return null;
+              if (sql.includes("COALESCE(json_extract(checkpoint, '$.paused'), 0) AS paused")) {
+                return { paused: 1, lock_token: null, lock_expires_at: null };
+              }
+              return null;
+            },
+          }),
+        }),
+      },
+    } as unknown as Env;
+
+    const result = await harvestRegisteredSources(pausedEnv);
+    expect(result.__control__.status).toBe("skipped");
+    expect(result.__control__.error).toContain("paused");
+    expect(listRegisteredSources).not.toHaveBeenCalled();
   });
 
   it("requests enabled sources only and routes source types", async () => {

@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import type { Env } from "./utils/env";
 import { registerTools } from "./mcp/tools";
-import { harvestRegisteredSources } from "./ingestion/dispatch";
+import { getHarvestControlState, harvestRegisteredSources } from "./ingestion/dispatch";
 import { buildLandingPage, type LandingSource } from "./landing";
 import { authenticateApiToken, recordApiTokenUsage } from "./portal/auth";
 import { cleanupPortalData, handlePortalRequest } from "./portal/routes";
@@ -154,6 +154,14 @@ export default {
       const authorization = request.headers.get("Authorization");
       if (authorization !== `Bearer ${env.HARVEST_TRIGGER_TOKEN}`) return unauthorized();
 
+      const harvestControl = await getHarvestControlState(env);
+      if (harvestControl.paused) {
+        return Response.json({ error: "Harvest intake is paused for maintenance." }, { status: 503 });
+      }
+      if (harvestControl.locked) {
+        return Response.json({ error: "A harvest is already running." }, { status: 409 });
+      }
+
       const cutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
       const active = await env.DB.prepare(
         "SELECT source, started_at FROM harvest_runs WHERE status = 'running' AND started_at >= ? LIMIT 1",
@@ -278,6 +286,15 @@ export default {
     ctx.waitUntil((async () => {
       const startedAt = new Date().toISOString();
       console.log(JSON.stringify({ event: "scheduled_harvest_started", scheduledTime: controller.scheduledTime, cron: controller.cron }));
+
+      const harvestControl = await getHarvestControlState(env);
+      if (harvestControl.paused || harvestControl.locked) {
+        console.log(JSON.stringify({
+          event: "scheduled_harvest_skipped",
+          reason: harvestControl.paused ? "maintenance_pause" : "harvest_lease_active",
+        }));
+        return;
+      }
 
       try {
         await cleanupPortalData(env);

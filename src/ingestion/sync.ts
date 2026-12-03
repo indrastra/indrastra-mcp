@@ -367,9 +367,16 @@ export async function getRegistryCheckpoint(env: Env, sourceType: "atom" | "rss"
 }
 
 async function getRegistryIngestionWatermark(env: Env, sourceType: "atom" | "rss", sourceId: string): Promise<string | null> {
-  const row = await env.DB.prepare("SELECT ingestion_watermark FROM harvest_state WHERE source = ? AND source_id = ?")
-    .bind(sourceType, sourceId).first<{ ingestion_watermark: string | null }>();
-  return row?.ingestion_watermark ?? null;
+  try {
+    const row = await env.DB.prepare("SELECT ingestion_watermark FROM harvest_state WHERE source = ? AND source_id = ?")
+      .bind(sourceType, sourceId).first<{ ingestion_watermark: string | null }>();
+    if (row?.ingestion_watermark) return row.ingestion_watermark;
+  } catch {
+    // Backward-compatible fallback while an additive watermark migration is rolling out.
+  }
+  const legacy = await env.DB.prepare("SELECT last_success_at FROM harvest_state WHERE source = ? AND source_id = ?")
+    .bind(sourceType, sourceId).first<{ last_success_at: string | null }>();
+  return legacy?.last_success_at ?? null;
 }
 
 export async function setRegistryCheckpoint(env: Env, sourceType: "atom" | "rss", sourceId: string, checkpoint: string | null): Promise<void> {
