@@ -85,6 +85,14 @@ assert state["source_id"] == "indrastra-blog" and state["checkpoint"] == "start-
 # Registration portal migration is additive and introduces only account/security tables.
 DB.executescript((ROOT / "migrations" / "0004_registration_portal.sql").read_text())
 DB.executescript((ROOT / "migrations" / "0005_account_daily_quotas.sql").read_text())
+DB.executescript((ROOT / "migrations" / "0006_blogger_ingestion_watermark.sql").read_text())
+
+# The initial watermark is backfilled from the prior run start, not its completion time.
+watermark = DB.execute(
+    "SELECT ingestion_watermark FROM harvest_state WHERE source='atom' AND source_id='indrastra-blog'"
+).fetchone()[0]
+assert watermark == "2026-11-30T00:00:00Z", f"Unexpected Blogger ingestion watermark: {watermark}"
+
 portal_tables = {
     row[0] for row in DB.execute(
         "SELECT name FROM sqlite_master WHERE type='table'"
@@ -154,5 +162,5 @@ for table in ("email_action_tokens", "account_sessions", "api_tokens", "api_toke
     assert DB.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0, f"{table} did not cascade"
 assert DB.execute("SELECT account_id FROM account_events WHERE event_type='test_event'").fetchone()[0] is None
 
-print("Migrations 0003, 0004 and 0005 fixture validation: PASS")
-print("Preserved article rowids, metadata, content, source/run/state mapping, FTS rebuild, FTS triggers, and portal schema constraints.")
+print("Migrations 0003, 0004, 0005 and 0006 fixture validation: PASS")
+print("Preserved article rowids, metadata, content, source/run/state mapping, Blogger ingestion watermark backfill, FTS rebuild, FTS triggers, and portal schema constraints.")
