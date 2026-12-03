@@ -84,9 +84,10 @@ function page(message: string, status = 400): Response {
   });
 }
 
-function redirect(path: string, cookie?: string): Response {
+function redirect(path: string, cookie?: string, clearTransaction = false): Response {
   const headers = new Headers({ Location: path, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
-  if (cookie) headers.set("Set-Cookie", cookie);
+  if (cookie) headers.append("Set-Cookie", cookie);
+  if (clearTransaction) headers.append("Set-Cookie", `${TRANSACTION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`);
   return new Response(null, { status: 303, headers });
 }
 
@@ -345,7 +346,7 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
   }
 
   if (account.status !== "active") return page("This account is not active. Contact IndraStra support.", 403);
-  return redirect("/dashboard", await createSession(env, account.id));
+  return redirect("/dashboard", await createSession(env, account.id), true);
 }
 
 type PortalAccountTier = "community" | "institutional" | "partner";
