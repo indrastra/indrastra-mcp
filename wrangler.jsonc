@@ -128,16 +128,13 @@
         "DEPLOYMENT_STAGE": "production",
         "TERMS_URL": "https://www.indrastra.com/p/legal-kit-copyright-indrastra-global.html",
         "PRIVACY_URL": "https://www.indrastra.com/p/privacy-policy.html",
-        "CPAAS_FROM_EMAIL": "mcp@indrastra.com",
-        "CPAAS_FROM_NAME": "IndraStra MCP",
         "PORTAL_TERMS_VERSION": "legal-kit-current",
         "MCP_AUTH_REQUIRED": "true",
         "APP_BASE_URL": "https://mcp.indrastra.com",
         "GOOGLE_REDIRECT_URI": "https://mcp.indrastra.com/auth/google/callback",
         "COMMUNITY_DAILY_QUOTA": "10000",
         "INSTITUTIONAL_DAILY_QUOTA": "100000",
-        "PARTNER_DAILY_QUOTA": "500000",
-        "CPAAS_API_URL": "https://cpaas.zoho.com/v1.1/email"
+        "PARTNER_DAILY_QUOTA": "500000"
       },
       "d1_databases": [
         {
