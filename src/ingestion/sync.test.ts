@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseAtomFeed } from "./atom";
 import { parseOaiPmh } from "./oai-pmh";
-import { fetchRegistryFeed, fetchRegistryOai, fetchRegistryResponse, getRegistryCheckpoint, setRegistryCheckpoint, upsertArticlesBatch, validateRegistryEndpoint } from "./sync";
+import { fetchRegistryFeed, fetchRegistryOai, fetchRegistryResponse, getRegistryCheckpoint, harvestRegistryFeed, setRegistryCheckpoint, upsertArticlesBatch, validateRegistryEndpoint } from "./sync";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -125,6 +125,41 @@ describe("registry response budgets", () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain("max-results=10");
     expect(String(fetchMock.mock.calls[1][0])).toContain("max-results=5");
     expect(fetchMock.mock.calls.every((call) => (call[1] as RequestInit).redirect === "manual")).toBe(true);
+  });
+
+  it("uses updated-min after Blogger archive completion and follows incremental pages", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(
+        `<feed><link rel="next" href="https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom&amp;start-index=51&amp;max-results=50"/></feed>`,
+        { status: 200, headers: { "content-type": "application/atom+xml" } },
+      ))
+      .mockResolvedValueOnce(new Response("<feed></feed>", {
+        status: 200, headers: { "content-type": "application/atom+xml" },
+      }));
+    const DB = {
+      prepare: (sql: string) => ({
+        bind: (...values: unknown[]) => ({
+          first: async () => {
+            if (sql.includes("SELECT checkpoint FROM harvest_state")) return { checkpoint: "DONE" };
+            if (sql.includes("SELECT last_success_at FROM harvest_state")) return { last_success_at: "2026-12-02T18:00:00.000Z" };
+            return null;
+          },
+          all: async () => ({ results: [] }),
+          run: async () => ({ success: true, meta: { last_row_id: 7, changes: 1 } }),
+        }),
+      }),
+      batch: async () => [],
+    } as unknown as D1Database;
+    const result = await harvestRegistryFeed({
+      DB,
+    } as never, "indrastra-blog", "atom",
+    "https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom",
+    "article");
+    expect(result.pages).toBe(2);
+    const firstUrl = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(firstUrl.searchParams.get("updated-min")).toBe("2026-12-02T17:59:00.000Z");
+    expect(firstUrl.searchParams.get("max-results")).toBe("50");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("rejects an OAI-PMH response whose declared size exceeds 8 MB", async () => {
