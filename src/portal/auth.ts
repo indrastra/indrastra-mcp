@@ -67,9 +67,9 @@ export async function authenticateApiToken(request: Request, env: Env): Promise<
     `SELECT t.id, t.account_id, a.tier
      FROM api_tokens t
      JOIN accounts a ON a.id = t.account_id
-     WHERE t.token_hash = ? AND t.status = 'active' AND t.revoked_at IS NULL AND a.status = 'active'
+     WHERE t.token_hash = ? AND t.status = 'active' AND t.revoked_at IS NULL AND t.expires_at > ? AND a.status = 'active'
      LIMIT 1`,
-  ).bind(await sha256(rawToken)).first<AuthenticatedApiToken>();
+  )).bind(await sha256(rawToken), new Date().toISOString()).first<AuthenticatedApiToken>();
 }
 
 export async function recordApiTokenUsage(
@@ -85,16 +85,16 @@ export async function recordApiTokenUsage(
     env.DB.prepare(
       `INSERT INTO account_daily_usage (account_id, usage_date, request_count, last_request_at)
        SELECT ?, ?, 1, ?
-       WHERE EXISTS (SELECT 1 FROM api_tokens WHERE id = ? AND status = 'active' AND revoked_at IS NULL)
+       WHERE EXISTS (SELECT 1 FROM api_tokens WHERE id = ? AND status = 'active' AND revoked_at IS NULL AND expires_at > ?)
        ON CONFLICT(account_id, usage_date) DO UPDATE SET
          request_count = account_daily_usage.request_count + 1,
          last_request_at = excluded.last_request_at
        WHERE account_daily_usage.request_count < ?
        RETURNING request_count`,
-    ).bind(accountId, day, now, tokenId, quota),
+    ).bind(accountId, day, now, tokenId, now, quota),
     env.DB.prepare(
-      "UPDATE api_tokens SET last_used_at = ? WHERE id = ? AND status = 'active' AND revoked_at IS NULL AND changes() > 0",
-    ).bind(now, tokenId),
+      "UPDATE api_tokens SET last_used_at = ? WHERE id = ? AND status = 'active' AND revoked_at IS NULL AND expires_at > ? AND changes() > 0",
+    ).bind(now, tokenId, now),
     env.DB.prepare(
       `INSERT INTO api_token_usage (token_id, usage_date, request_count, last_request_at)
        SELECT ?, ?, 1, ? WHERE changes() > 0
