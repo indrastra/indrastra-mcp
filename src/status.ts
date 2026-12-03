@@ -33,9 +33,10 @@ export function buildStatusPage(
   ftsCount: number,
   sources: StatusSource[],
   runs: StatusRun[],
+  latestRuns: StatusRun[] = runs,
 ): string {
   const sourceRows = sources.map((source) => {
-    const latest = runs.find((run) => run.source_id === source.source_id);
+    const latest = latestRuns.find((run) => run.source_id === source.source_id);
     return `<tr><td>${escapeHtml(source.name)}</td><td>${escapeHtml(sourceType(source.source_type))}</td><td>${source.enabled ? "Enabled" : "Disabled"}</td><td>${source.enabled ? `Every ${escapeHtml(source.harvest_interval_hours)} hours` : "Not harvested"}</td><td>${escapeHtml(source.last_success_at ?? "No successful harvest")}</td><td>${escapeHtml(latest?.status ?? "No run recorded")}</td></tr>`;
   }).join("");
   const runRows = runs.map((run) =>
