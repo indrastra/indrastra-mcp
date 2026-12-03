@@ -426,3 +426,112 @@ describe("source-isolated Atom checkpoints", () => {
     expect(calls[1].slice(1, 4)).toEqual(["atom", "feed-two", "cursor-two"]);
   });
 });
+
+
+describe("Blogger edits during an incremental harvest", () => {
+  it("re-harvests an article edited after its page was read but before the run completed", async () => {
+    vi.useFakeTimers();
+    const runStartedAt = "2026-12-03T00:00:00.000Z";
+    vi.setSystemTime(new Date(runStartedAt));
+
+    const articleUrl = "https://www.indrastra.com/2026/12/watermark-race-test.html";
+    const feed = (body: string, updated: string) => `<feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <id>tag:indrastra.com,2026:watermark-race-test</id>
+        <title>Watermark race test</title>
+        <updated>${updated}</updated>
+        <link rel="alternate" href="${articleUrl}"/>
+        <content type="html">&lt;p&gt;${body}&lt;/p&gt;</content>
+      </entry>
+    </feed>`;
+
+    let editedDuringFirstRun = false;
+    let fetchCount = 0;
+    const requestedUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      requestedUrls.push(String(input));
+      const body = fetchCount++ === 0
+        ? feed("Original version", "2026-12-02T23:59:00.000Z")
+        : feed("Edited while the previous harvest was running", "2026-12-03T00:00:20.000Z");
+      return new Response(body, { status: 200, headers: { "content-type": "application/atom+xml" } });
+    });
+
+    let watermark = "2026-12-02T17:58:00.000Z";
+    let storedArticle: { url: string; content_hash: string; source: string; source_id: string } | null = null;
+    let runId = 0;
+    const DB = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            return {
+              first: async () => {
+                if (sql.includes("SELECT checkpoint FROM harvest_state")) return { checkpoint: "DONE" };
+                if (sql.includes("SELECT ingestion_watermark FROM harvest_state")) return { ingestion_watermark: watermark };
+                return null;
+              },
+              all: async () => {
+                if (sql.startsWith("SELECT source_id, priority FROM sources")) {
+                  return { results: [{ source_id: "indrastra-blog", priority: 10 }] };
+                }
+                if (sql.startsWith("SELECT url, content_hash, source, source_id FROM articles")) {
+                  return {
+                    results: storedArticle && values.includes(storedArticle.url) ? [storedArticle] : [],
+                  };
+                }
+                return { results: [] };
+              },
+              run: async () => {
+                if (sql.includes("INSERT INTO harvest_runs")) {
+                  runId++;
+                  return { success: true, meta: { last_row_id: runId, changes: 1 } };
+                }
+                if (sql.includes("ingestion_watermark=CASE")) {
+                  watermark = String(values[4]);
+                }
+                return { success: true, meta: { last_row_id: runId, changes: 1 } };
+              },
+            };
+          },
+        };
+      },
+      batch: async (statements: Array<{ values: unknown[] }>) => {
+        for (const statement of statements) {
+          const values = statement.values;
+          storedArticle = {
+            url: String(values[11]),
+            content_hash: String(values[16]),
+            source: String(values[1]),
+            source_id: String(values[2]),
+          };
+        }
+        // The publisher edits the post after this run has fetched its page,
+        // but before the run persists its successful completion watermark.
+        if (!editedDuringFirstRun) {
+          editedDuringFirstRun = true;
+          vi.setSystemTime(new Date("2026-12-03T00:00:30.000Z"));
+        }
+      },
+    } as unknown as D1Database;
+
+    try {
+      const endpoint = "https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom";
+      const first = await harvestRegistryFeed({ DB } as never, "indrastra-blog", "atom", endpoint, "article");
+      expect(first.added).toBe(1);
+      expect(watermark).toBe(runStartedAt);
+
+      // The article has changed in Blogger while the first harvest was still running.
+      vi.setSystemTime(new Date("2026-12-03T00:02:00.000Z"));
+      const second = await harvestRegistryFeed({ DB } as never, "indrastra-blog", "atom", endpoint, "article");
+
+      expect(second.updated).toBe(1);
+      expect(second.added).toBe(0);
+      expect(storedArticle?.url).toBe(articleUrl);
+      expect(requestedUrls).toHaveLength(2);
+      expect(new URL(requestedUrls[0]).searchParams.get("updated-min")).toBe("2026-12-02T17:57:00.000Z");
+      expect(new URL(requestedUrls[1]).searchParams.get("updated-min")).toBe("2026-12-02T23:59:00.000Z");
+      expect(watermark).toBe("2026-12-03T00:02:00.000Z");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
