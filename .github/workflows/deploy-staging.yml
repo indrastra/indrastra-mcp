@@ -1,5 +1,6 @@
 # Staging deployment workflow; updated to trigger a fresh staging run after the cPaaS test correction.
 # OAuth browser-binding hardening: redeploy the fully validated latest branch head.
+# Registration POST regression coverage: deploy only after the updated checks pass.
 name: Deploy Staging
 
 on:
