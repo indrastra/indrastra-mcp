@@ -35,6 +35,7 @@ function providerErrorDetails(body: string): { code: string | null; message: str
     const parsed: unknown = JSON.parse(body);
     if (!parsed || typeof parsed !== "object") return { code: null, message: null };
     const record = parsed as Record<string, unknown>;
+    // Zoho CPaaS commonly nests provider diagnostics under data; retain top-level fallbacks.
     const data = record.data && typeof record.data === "object"
       ? record.data as Record<string, unknown>
       : {};
