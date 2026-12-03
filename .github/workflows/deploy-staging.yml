@@ -112,6 +112,14 @@ jobs:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env staging
+      - name: Retry staging Worker deployment after migration
+        id: worker_recovery
+        if: failure() && steps.migration.outcome == 'success' && steps.worker_deploy.outcome == 'failure'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          command: deploy --env staging
       - name: Verify staging Worker and branding
         run: |
           curl --fail-with-body --silent --show-error --retry 5 --retry-delay 3 "https://indrastra-mcp-staging.indrastra1.workers.dev/health" | jq -e '.status == "available" and .stage == "staging"'
@@ -345,7 +353,7 @@ jobs:
           }, null, 2));
           NODE
       - name: Restore six-hour Cron after successful Worker deployment
-        if: always() && steps.worker_deploy.outcome == 'success'
+        if: always() && (steps.worker_deploy.outcome == 'success' || steps.worker_recovery.outcome == 'success')
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
