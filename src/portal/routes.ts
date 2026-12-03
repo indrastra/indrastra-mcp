@@ -154,7 +154,9 @@ async function issueActionToken(
 ): Promise<{ id: string; raw: string }> {
   const now = new Date();
   const raw = randomToken(32);
-  const id = crypto.randomUUID();
+  // Sortable IDs give concurrent requests a deterministic issuance order.
+  // A later request must not be consumed by an earlier delivery completing late.
+  const id = `${Date.now().toString().padStart(13, "0")}-${crypto.randomUUID()}`;
   const expiresAt = new Date(now.getTime() + ttlMs).toISOString();
   await env.DB.prepare(
     "INSERT INTO email_action_tokens (id, account_id, token_hash, purpose, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -169,7 +171,7 @@ async function consumeSupersededActionTokens(
   keepId: string,
 ): Promise<void> {
   await env.DB.prepare(
-    "UPDATE email_action_tokens SET consumed_at = ? WHERE account_id = ? AND purpose = ? AND id != ? AND consumed_at IS NULL",
+    "UPDATE email_action_tokens SET consumed_at = ? WHERE account_id = ? AND purpose = ? AND id < ? AND consumed_at IS NULL",
   ).bind(new Date().toISOString(), accountId, purpose, keepId).run();
 }
 
