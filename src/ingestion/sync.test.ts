@@ -111,7 +111,7 @@ describe("registry response budgets", () => {
         status: 200,
         headers: { "content-type": "application/atom+xml", "content-length": "1200000" },
       }))
-      .mockResolvedValueOnce(new Response("<feed></feed>", {
+      .mockResolvedValueOnce(new Response("<feed><entry><title>empty page marker</title></entry></feed>", {
         status: 200,
         headers: { "content-type": "application/atom+xml" },
       }));
@@ -130,7 +130,7 @@ describe("registry response budgets", () => {
   it("uses updated-min after Blogger archive completion and follows incremental pages", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response(
-        `<feed><link rel="next" href="https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom&amp;start-index=51&amp;max-results=50"/></feed>`,
+        `<feed><entry><title>empty page marker</title></entry><link rel="next" href="https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom&amp;start-index=51&amp;max-results=50"/></feed>`,
         { status: 200, headers: { "content-type": "application/atom+xml" } },
       ))
       .mockResolvedValueOnce(new Response("<feed></feed>", {
