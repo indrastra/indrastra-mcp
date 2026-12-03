@@ -35,13 +35,27 @@ function providerErrorDetails(body: string): { code: string | null; message: str
     const parsed: unknown = JSON.parse(body);
     if (!parsed || typeof parsed !== "object") return { code: null, message: null };
     const record = parsed as Record<string, unknown>;
+    const data = record.data && typeof record.data === "object"
+      ? record.data as Record<string, unknown>
+      : {};
     const nested = record.error && typeof record.error === "object"
       ? record.error as Record<string, unknown>
       : {};
-    const code = [record.code, record.error_code, nested.code, nested.error_code]
-      .find((item): item is string | number => typeof item === "string" || typeof item === "number");
-    const message = [record.message, record.error_message, record.details, nested.message, nested.error_message]
-      .find((item): item is string => typeof item === "string");
+    const dataError = data.error && typeof data.error === "object"
+      ? data.error as Record<string, unknown>
+      : {};
+    const code = [
+      record.code, record.error_code,
+      data.code, data.error_code,
+      nested.code, nested.error_code,
+      dataError.code, dataError.error_code,
+    ].find((item): item is string | number => typeof item === "string" || typeof item === "number");
+    const message = [
+      data.message, data.error_message,
+      dataError.message, dataError.error_message,
+      nested.message, nested.error_message,
+      record.error_message, record.details, record.message,
+    ].find((item): item is string => typeof item === "string");
     return {
       code: code === undefined ? null : String(code).slice(0, 80),
       message: safeProviderDetail(message),
