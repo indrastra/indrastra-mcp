@@ -392,6 +392,11 @@ jobs:
           assert.ok(Number.isInteger(dailyQuota) && dailyQuota > 0);
 
           try {
+            const usageBeforeAuth = await d1(
+              "SELECT request_count FROM account_daily_usage WHERE account_id = ? AND usage_date = date('now')",
+              [testAccountId]
+            );
+            const accountCountBeforeAuth = Number(usageBeforeAuth[0]?.request_count ?? 0);
             const authenticatedStatus = await rpc(8, "tools/call", {
               name: "server_status",
               arguments: {}
@@ -404,7 +409,8 @@ jobs:
               "SELECT request_count FROM account_daily_usage WHERE account_id = ? AND usage_date = date('now')",
               [testAccountId]
             );
-            assert.equal(accountUsage[0]?.request_count, 1);
+            assert.equal(Number(accountUsage[0]?.request_count ?? 0), accountCountBeforeAuth + 1,
+              "Authenticated request must increment account usage exactly once");
 
             await d1(
               "UPDATE account_daily_usage SET request_count = ? WHERE account_id = ? AND usage_date = date('now')",
