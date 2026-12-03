@@ -51,7 +51,7 @@ describe("portal authentication", () => {
 
   it("atomically records account-wide daily usage and per-token usage", async () => {
     const prepared: Array<{ sql: string; values: unknown[] }> = [];
-    const batch = vi.fn().mockResolvedValue([]);
+    const batch = vi.fn().mockResolvedValue([{ results: [{ request_count: 1 }] }, { meta: { changes: 1 } }, { meta: { changes: 1 } }]);
     const DB = {
       prepare: (sql: string) => ({
         bind: (...values: unknown[]) => {
@@ -65,27 +65,29 @@ describe("portal authentication", () => {
     expect(prepared).toHaveLength(3);
     expect(prepared[0].sql).toContain("INSERT INTO account_daily_usage");
     expect(prepared[0].sql).toContain("RETURNING request_count");
-    expect(prepared[0].values).toEqual(["account-1", expect.any(String), expect.any(String), 10_000]);
-    expect(prepared[1].sql).toContain("UPDATE api_tokens SET last_used_at");
+    expect(prepared[0].values).toEqual(["account-1", expect.any(String), expect.any(String), "token-1", 10_000]);
+    expect(prepared[0].sql).toContain("WHERE EXISTS (SELECT 1 FROM api_tokens");
+    expect(prepared[1].sql).toContain("changes() > 0");
     expect(prepared[2].sql).toContain("INSERT INTO api_token_usage");
+    expect(prepared[2].sql).toContain("WHERE changes() > 0");
     expect(batch).toHaveBeenCalledTimes(1);
-    expect(batch.mock.calls[0][0]).toHaveLength(2);
+    expect(batch.mock.calls[0][0]).toHaveLength(3);
   });
 
   it("does not increment token usage when the account daily quota is exhausted", async () => {
     const prepared: string[] = [];
-    const batch = vi.fn();
+    const batch = vi.fn().mockResolvedValue([{ results: [] }, { meta: { changes: 0 } }, { meta: { changes: 0 } }]);
     const DB = {
       prepare: (sql: string) => ({
         bind: () => {
           prepared.push(sql);
-          return { first: async () => null };
+          return {};
         },
       }),
       batch,
     };
     await expect(recordApiTokenUsage({ DB } as unknown as Env, "token-1", "account-1", 1)).resolves.toBeNull();
-    expect(prepared).toHaveLength(1);
-    expect(batch).not.toHaveBeenCalled();
+    expect(prepared).toHaveLength(3);
+    expect(batch).toHaveBeenCalledTimes(1);
   });
 });
