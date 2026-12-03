@@ -50,6 +50,28 @@ Daily quotas reset at 00:00 UTC. The account-wide counter prevents users from mu
 
 Cloudflare Worker rate-limit bindings are approximate and location-specific; the D1 account-wide daily counter provides the cross-token daily cap.
 
+## Institutional and Partner tier approval — proposal
+
+The following is the recommended operating policy; it is not yet enabled as an administrative workflow.
+
+- **Community:** self-service default after email verification.
+- **Institutional:** manual approval after confirming the institution, verified work email, organizational use case, expected request volume and an accountable technical contact.
+- **Partner:** manual approval after confirming the partnership or agreement, integration purpose, expected volume, security contact and any applicable contractual requirements.
+- Tier changes must be performed by an authorized IndraStra administrator, never by the account holder or an MCP client. Record the actor, account, previous tier, new tier, approval reason and timestamp in the audit log, then notify the account holder.
+- Review elevated access periodically and downgrade or suspend it if the approval basis expires or the account repeatedly violates usage or security requirements.
+
+The current portal does not yet expose an administrator role, approval queue or tier-change interface. Those controls must be implemented before Institutional and Partner self-service or production upgrades are enabled.
+
+### Recommended initial production quota baseline — pending approval
+
+| Tier | Per-token rate limit | Account daily quota |
+|---|---:|---:|
+| Community | 120 requests/minute | 10,000 requests/day |
+| Institutional | 600 requests/minute | 100,000 requests/day |
+| Partner | 1,200 requests/minute | 500,000 requests/day |
+
+These are the existing configurable staging values and the recommended initial production baseline, not an approved production policy. Final approval is required before production launch; limits can be revised after observing legitimate demand and abuse patterns.
+
 ## Data retention and export
 
 - Email action tokens are removed after expiry or 30 days after consumption.
