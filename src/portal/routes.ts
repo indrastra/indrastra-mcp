@@ -630,5 +630,6 @@ export async function cleanupPortalData(env: Env): Promise<void> {
     env.DB.prepare("DELETE FROM api_token_usage WHERE usage_date < date('now', '-13 months')"),
     env.DB.prepare("DELETE FROM account_daily_usage WHERE usage_date < date('now', '-13 months')"),
     env.DB.prepare("DELETE FROM account_events WHERE created_at < ?").bind(auditCutoff),
+    env.DB.prepare("DELETE FROM google_oauth_transactions WHERE expires_at < ?").bind(now),
   ]);
 }
