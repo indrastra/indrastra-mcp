@@ -416,6 +416,11 @@ jobs:
               "UPDATE account_daily_usage SET request_count = ? WHERE account_id = ? AND usage_date = date('now')",
               [dailyQuota, testAccountId]
             );
+            const tokenUsageBeforeQuota = await d1(
+              "SELECT request_count FROM api_token_usage WHERE token_id = ? AND usage_date = date('now')",
+              [testTokenId]
+            );
+            const tokenCountBeforeQuota = Number(tokenUsageBeforeQuota[0]?.request_count ?? 0);
             const quotaResponse = await fetch(endpoint, {
               method: "POST",
               headers: {
@@ -433,7 +438,8 @@ jobs:
               "SELECT request_count FROM api_token_usage WHERE token_id = ? AND usage_date = date('now')",
               [testTokenId]
             );
-            assert.equal(tokenUsage[0]?.request_count, 1, "Rejected quota request must not increment token usage");
+            assert.equal(Number(tokenUsage[0]?.request_count ?? 0), tokenCountBeforeQuota,
+              "Rejected quota request must not increment token usage");
           } finally {
             await d1("DELETE FROM accounts WHERE id = ?", [testAccountId]);
           }
