@@ -52,13 +52,13 @@ jobs:
         id: preflight_migration
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: \${{ secrets.CF_API_TOKEN }}
-          accountId: \${{ secrets.CF_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: d1 migrations apply indrastra-mcp-staging-db --env staging --remote
       - name: Initialize harvest control row
         env:
-          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
         run: |
           node --input-type=module <<'NODE'
@@ -80,23 +80,23 @@ jobs:
         continue-on-error: true
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: \${{ secrets.CF_API_TOKEN }}
-          accountId: \${{ secrets.CF_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env staging
       - name: Retry lock-aware Worker deployment
         id: worker_predeploy_recovery
         if: steps.preflight_migration.outcome == 'success' && steps.worker_predeploy.outcome == 'failure'
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: \${{ secrets.CF_API_TOKEN }}
-          accountId: \${{ secrets.CF_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env staging
       - name: Pause harvest intake in D1
         id: harvest_pause
         if: steps.worker_predeploy.outcome == 'success' || steps.worker_predeploy_recovery.outcome == 'success'
         env:
-          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
         run: |
           node --input-type=module <<'NODE'
@@ -123,8 +123,8 @@ jobs:
         id: pause_cron
         if: steps.harvest_pause.outcome == 'success'
         env:
-          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
           node --input-type=module <<'NODE'
           const endpoint = \`https://api.cloudflare.com/client/v4/accounts/\${process.env.CF_ACCOUNT_ID}/workers/scripts/indrastra-mcp-staging/schedules\`;
@@ -158,8 +158,8 @@ jobs:
         id: harvest_drain
         if: steps.harvest_pause.outcome == 'success' && steps.pause_cron.outcome == 'success'
         env:
-          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
         run: |
           node --input-type=module <<'NODE'
@@ -441,8 +441,8 @@ jobs:
       - name: Restore harvest intake and Cron after successful staging acceptance
         if: success() && steps.harvest_pause.outcome == 'success' && steps.harvest_drain.outcome == 'success'
         env:
-          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
         run: |
           node --input-type=module <<'NODE'
@@ -487,8 +487,8 @@ jobs:
       - name: Restore harvest intake and Cron after pre-migration drain failure
         if: failure() && steps.harvest_pause.outcome == 'success' && (steps.pause_cron.outcome == 'failure' || steps.harvest_drain.outcome == 'failure')
         env:
-          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
         run: |
           node --input-type=module <<'NODE'
@@ -533,8 +533,8 @@ jobs:
       - name: Keep harvest intake and Cron paused after failed post-drain acceptance
         if: failure() && steps.harvest_pause.outcome == 'success' && steps.harvest_drain.outcome == 'success'
         env:
-          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
         run: |
           node --input-type=module <<'NODE'
@@ -579,8 +579,8 @@ jobs:
       - name: Restore Cron if cutover did not begin
         if: failure() && steps.preflight_migration.outcome == 'success' && ((steps.worker_predeploy.outcome == 'failure' && steps.worker_predeploy_recovery.outcome == 'failure') || steps.harvest_pause.outcome == 'failure')
         env:
-          CF_API_TOKEN: \${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: \${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           STAGING_D1_DATABASE_ID: 11500645-de2f-43ea-8a52-08f384c13937
         run: |
           node --input-type=module <<'NODE'
