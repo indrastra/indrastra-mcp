@@ -107,6 +107,7 @@ jobs:
           command: d1 migrations apply indrastra-mcp-staging-db --env staging --remote
       - name: Deploy staging Worker
         id: worker_deploy
+        continue-on-error: true
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
@@ -114,7 +115,7 @@ jobs:
           command: deploy --env staging
       - name: Retry staging Worker deployment after migration
         id: worker_recovery
-        if: failure() && steps.migration.outcome == 'success' && steps.worker_deploy.outcome == 'failure'
+        if: steps.migration.outcome == 'success' && steps.worker_deploy.outcome == 'failure'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
