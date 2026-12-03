@@ -51,7 +51,7 @@ function htmlResponse(body: string, status = 200, extraHeaders: HeadersInit = {}
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
-      "Referrer-Policy": "no-referrer",
+      "Referrer-Policy": "origin",
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       ...extraHeaders,
     },
@@ -143,12 +143,20 @@ async function issueActionToken(
   const id = crypto.randomUUID();
   const expiresAt = new Date(now.getTime() + ttlMs).toISOString();
   await env.DB.prepare(
-    "UPDATE email_action_tokens SET consumed_at = ? WHERE account_id = ? AND purpose = ? AND consumed_at IS NULL",
-  ).bind(now.toISOString(), accountId, purpose).run();
-  await env.DB.prepare(
     "INSERT INTO email_action_tokens (id, account_id, token_hash, purpose, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
   ).bind(id, accountId, await sha256(raw), purpose, expiresAt, now.toISOString()).run();
   return { id, raw };
+}
+
+async function consumeSupersededActionTokens(
+  env: Env,
+  accountId: string,
+  purpose: "verify_email" | "login",
+  keepId: string,
+): Promise<void> {
+  await env.DB.prepare(
+    "UPDATE email_action_tokens SET consumed_at = ? WHERE account_id = ? AND purpose = ? AND id != ? AND consumed_at IS NULL",
+  ).bind(new Date().toISOString(), accountId, purpose, keepId).run();
 }
 
 async function sendActionEmail(
@@ -221,6 +229,7 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
   const action = await issueActionToken(env, accountId, "verify_email", VERIFICATION_TTL_MS);
   try {
     await sendActionEmail(env, email, baseUrl(request, env), "verify_email", action.raw);
+    await consumeSupersededActionTokens(env, accountId, "verify_email", action.id);
   } catch (error) {
     await env.DB.prepare("UPDATE email_action_tokens SET consumed_at = ? WHERE id = ?")
       .bind(new Date().toISOString(), action.id).run();
@@ -299,6 +308,7 @@ async function handleLoginRequest(request: Request, env: Env): Promise<Response>
     const action = await issueActionToken(env, account.id, "login", LOGIN_TTL_MS);
     try {
       await sendActionEmail(env, account.email, baseUrl(request, env), "login", action.raw);
+      await consumeSupersededActionTokens(env, account.id, "login", action.id);
       await audit(env, account.id, "login_email_sent");
     } catch (error) {
       await env.DB.prepare("UPDATE email_action_tokens SET consumed_at = ? WHERE id = ?")
@@ -432,7 +442,8 @@ async function handleCreateToken(request: Request, env: Env): Promise<Response> 
   const account = await getPortalAccount(request, env);
   if (!account) return redirect("/login");
   const form = await readForm(request);
-  const name = (form ? formString(form, "name") : "Default").slice(0, 80) || "Default";
+  if (!form) return htmlResponse(portalMessagePage(env, "Token creation failed", "The submitted form is invalid or too large.", true), 400);
+  const name = formString(form, "name").slice(0, 80) || "Default";
   const stage = env.DEPLOYMENT_STAGE === "production" ? "live" : "test";
   const rawToken = `is_${stage}_${randomToken(32)}`;
   const tokenId = crypto.randomUUID();
