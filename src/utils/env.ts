@@ -12,6 +12,9 @@ export interface Env {
   HARVEST_TRIGGER_TOKEN?: string;
   MCP_AUTH_REQUIRED?: string;
   APP_BASE_URL?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GOOGLE_REDIRECT_URI?: string;
   TERMS_URL?: string;
   PRIVACY_URL?: string;
   PORTAL_TERMS_VERSION?: string;
