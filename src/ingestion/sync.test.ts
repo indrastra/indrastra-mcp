@@ -221,6 +221,46 @@ describe("registry response budgets", () => {
     }
   });
 
+  it("keeps the original logical scan watermark when a capped Blogger scan resumes", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-03T06:00:00.000Z"));
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(
+      "<feed><entry><title>final continuation page</title></entry></feed>",
+      { status: 200, headers: { "content-type": "application/atom+xml" } },
+    ));
+    const statements: Array<{ sql: string; values: unknown[] }> = [];
+    const DB = {
+      prepare: (sql: string) => ({
+        bind: (...values: unknown[]) => ({
+          first: async () => {
+            if (sql.includes("SELECT checkpoint FROM harvest_state")) return { checkpoint: "https://www.blogger.com/feeds/1461303524738926686/posts/default?start-index=401&max-results=50" };
+            if (sql.includes("SELECT ingestion_scan_started_at FROM harvest_state")) return { ingestion_scan_started_at: "2026-12-03T00:00:00.000Z" };
+            if (sql.includes("SELECT ingestion_watermark FROM harvest_state")) return { ingestion_watermark: "2026-12-02T18:00:00.000Z" };
+            return null;
+          },
+          all: async () => ({ results: [] }),
+          run: async () => {
+            statements.push({ sql, values });
+            return { success: true, meta: { last_row_id: 10, changes: 1 } };
+          },
+        }),
+      }),
+      batch: async () => [],
+    } as unknown as D1Database;
+
+    try {
+      const result = await harvestRegistryFeed({ DB } as never, "indrastra-blog", "atom",
+        "https://www.blogger.com/feeds/1461303524738926686/posts/default?alt=atom", "article");
+      expect(result.checkpoint).toBeNull();
+      const completionWrite = statements.find(({ sql }) => sql.includes("ingestion_watermark=CASE"));
+      expect(completionWrite?.values).toContain("2026-12-03T00:00:00.000Z");
+      expect(completionWrite?.values).toContain(null);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not advance the Blogger ingestion watermark when a feed request fails", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("temporary failure", { status: 503 }));
     const statements: string[] = [];
