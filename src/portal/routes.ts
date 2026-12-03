@@ -42,6 +42,7 @@ type PortalTokenRow = {
   last_used_at: string | null;
   requests_today: number;
   requests_30d: number;
+  expires_at: string;
 };
 
 function htmlResponse(body: string, status = 200, extraHeaders: HeadersInit = {}): Response {
@@ -407,12 +408,12 @@ async function handleDashboard(request: Request, env: Env): Promise<Response> {
   if (!account) return redirect("/login");
   const [result, daily] = await Promise.all([
     env.DB.prepare(
-      "SELECT t.id, t.name, t.token_prefix, t.status, t.created_at, t.last_used_at, " +
+      "SELECT t.id, t.name, t.token_prefix, CASE WHEN t.status = 'active' AND t.expires_at <= ? THEN 'expired' ELSE t.status END AS status, t.created_at, t.last_used_at, t.expires_at, " +
       "COALESCE(SUM(CASE WHEN u.usage_date = date('now') THEN u.request_count ELSE 0 END), 0) AS requests_today, " +
       "COALESCE(SUM(CASE WHEN u.usage_date >= date('now', '-30 days') THEN u.request_count ELSE 0 END), 0) AS requests_30d " +
       "FROM api_tokens t LEFT JOIN api_token_usage u ON u.token_id = t.id " +
       "WHERE t.account_id = ? GROUP BY t.id ORDER BY t.created_at DESC",
-    ).bind(account.id).all<PortalTokenRow>(),
+    ).bind(new Date().toISOString(), account.id).all<PortalTokenRow>(),
     env.DB.prepare("SELECT request_count FROM account_daily_usage WHERE account_id = ? AND usage_date = date('now') LIMIT 1")
       .bind(account.id).first<{ request_count: number }>(),
   ]);
@@ -437,7 +438,7 @@ async function handleAccountExport(request: Request, env: Env): Promise<Response
        FROM accounts WHERE id = ? LIMIT 1`,
     ).bind(account.id).first<Record<string, unknown>>(),
     env.DB.prepare(
-      `SELECT id, name, token_prefix, status, created_at, last_used_at, revoked_at
+      `SELECT id, name, token_prefix, status, created_at, last_used_at, expires_at, revoked_at
        FROM api_tokens WHERE account_id = ? ORDER BY created_at DESC`,
     ).bind(account.id).all<Record<string, unknown>>(),
     env.DB.prepare(
@@ -485,14 +486,21 @@ async function handleCreateToken(request: Request, env: Env): Promise<Response> 
   const form = await readForm(request);
   if (!form) return htmlResponse(portalMessagePage(env, "Token creation failed", "The submitted form is invalid or too large.", true), 400);
   const name = formString(form, "name").slice(0, 80) || "Default";
+  const requestedDays = Number(formString(form, "expiry_days") || "365");
+  const allowedDays = [30, 90, 180, 365, 730];
+  const maximumDays = account.tier === "community" ? 365 : 730;
+  if (!allowedDays.includes(requestedDays) || requestedDays > maximumDays) {
+    return htmlResponse(portalMessagePage(env, "Token creation failed", "Choose a valid expiry period for your account tier.", true), 400);
+  }
+  const expiresAt = new Date(Date.now() + requestedDays * 24 * 60 * 60 * 1000).toISOString();
   const stage = env.DEPLOYMENT_STAGE === "production" ? "live" : "test";
   const rawToken = `is_${stage}_${randomToken(32)}`;
   const tokenId = crypto.randomUUID();
   const now = new Date().toISOString();
   const inserted = await env.DB.prepare(
-    `INSERT INTO api_tokens (id, account_id, name, token_prefix, token_hash, status, created_at)
-     SELECT ?, ?, ?, ?, ?, 'active', ?
-     WHERE (SELECT COUNT(*) FROM api_tokens WHERE account_id = ? AND status = 'active') < ?`,
+    `INSERT INTO api_tokens (id, account_id, name, token_prefix, token_hash, status, created_at, expires_at)
+     SELECT ?, ?, ?, ?, ?, 'active', ?, ?
+     WHERE (SELECT COUNT(*) FROM api_tokens WHERE account_id = ? AND status = 'active' AND expires_at > ?) < ?`,
   ).bind(
     tokenId,
     account.id,
@@ -500,14 +508,16 @@ async function handleCreateToken(request: Request, env: Env): Promise<Response> 
     rawToken.slice(0, 16),
     await sha256(rawToken),
     now,
+    expiresAt,
     account.id,
+    now,
     MAX_ACTIVE_TOKENS,
   ).run();
   if (!inserted.meta?.changes) {
     return htmlResponse(portalMessagePage(env, "Token limit reached", `You can have up to ${MAX_ACTIVE_TOKENS} active tokens. Revoke an unused token before creating another.`, true), 409);
   }
 
-  await audit(env, account.id, "api_token_created", { token_id: tokenId });
+  await audit(env, account.id, "api_token_created", { token_id: tokenId, expires_at: expiresAt, expiry_days: requestedDays });
   const notification = tokenCreatedEmail(baseUrl(request, env), account.full_name, name, rawToken.slice(0, 16));
   try {
     await sendPortalEmail(env, account.email, "IndraStra MCP API token created", notification.html, notification.text);
