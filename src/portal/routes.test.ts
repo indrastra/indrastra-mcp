@@ -59,6 +59,34 @@ describe("portal routes", () => {
     expect(prepare).not.toHaveBeenCalled();
   });
 
+  it("binds OAuth start to a short-lived secure browser cookie", async () => {
+    let insertedSql = "";
+    const DB = {
+      prepare: (sql: string) => {
+        insertedSql = sql;
+        return { bind: () => ({ run: async () => ({ success: true, meta: { changes: 1 } }) }) };
+      },
+    } as unknown as D1Database;
+    const response = await handlePortalRequest(
+      new Request("https://mcp.example.test/auth/google/start?intent=login"),
+      testEnv({ DB, GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret" }),
+    );
+    expect(response?.status).toBe(303);
+    expect(insertedSql).toContain("browser_binding_hash");
+    expect(response?.headers.get("Set-Cookie")).toContain("__Host-indrastra_mcp_oauth_tx=");
+    expect(response?.headers.get("Set-Cookie")).toContain("HttpOnly");
+    expect(response?.headers.get("Set-Cookie")).toContain("SameSite=Lax");
+    expect(response?.headers.get("Location")).toContain("code_challenge_method=S256");
+  });
+
+  it("rejects OAuth callbacks without the initiating browser cookie", async () => {
+    const response = await handlePortalRequest(
+      new Request("https://mcp.example.test/auth/google/callback?state=state&code=code"),
+      testEnv({ GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret" }),
+    );
+    expect(response?.status).toBe(400);
+    expect(await response?.text()).toContain("browser that started it");
+  });
   it("preserves the Origin header policy for browser form submissions", async () => {
     const response = await handlePortalRequest(
       new Request("https://mcp.example.test/login"),
