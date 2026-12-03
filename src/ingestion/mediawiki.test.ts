@@ -74,6 +74,21 @@ describe("MediaWiki page enrichment", () => {
     expect(result[0].content).toBe("Canonical page content.");
   });
 
+  it("preserves registry-provided source metadata when enriching Wiki pages", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      query: { pages: [{ title: "IndraStra MCP", revisions: [{ timestamp: "2026-12-02T01:00:00Z", slots: { main: { content: "Wiki content." } } }] }] },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const feed = `<feed><entry><id>rev-1</id><title>IndraStra MCP</title><link rel="alternate" href="https://wiki.indrastra.com/index.php?diff=1"/><updated>2026-12-02T01:00:00Z</updated></entry></feed>`;
+    const result = await parseAndEnrichWikiFeed(feed, {
+      sourceId: "custom-wiki-source",
+      contentType: "wiki-page",
+      harvestedAt: "2026-12-02T02:00:00Z",
+    });
+    expect(result[0].source_id).toBe("custom-wiki-source");
+    expect(result[0].content_type).toBe("wiki-page");
+    expect(result[0].last_harvested).toBe("2026-12-02T02:00:00Z");
+  });
+
   it("leaves missing pages safely un-enriched", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
       query: { pages: [{ title: "Missing page", missing: true }] },
