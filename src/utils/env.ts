@@ -18,10 +18,12 @@ export interface Env {
   COMMUNITY_DAILY_QUOTA?: string;
   INSTITUTIONAL_DAILY_QUOTA?: string;
   PARTNER_DAILY_QUOTA?: string;
+  CPAAS_API_KEY?: string;
+  CPAAS_API_URL?: string;
+  CPAAS_FROM_EMAIL?: string;
+  CPAAS_FROM_NAME?: string;
+  /** @deprecated Temporary compatibility for the existing staging secret name. */
   ZEPTOMAIL_API_KEY?: string;
-  ZEPTOMAIL_API_URL?: string;
-  ZEPTOMAIL_FROM_EMAIL?: string;
-  ZEPTOMAIL_FROM_NAME?: string;
   MCP_COMMUNITY_RATE_LIMITER?: RateLimitBinding;
   MCP_INSTITUTIONAL_RATE_LIMITER?: RateLimitBinding;
   MCP_PARTNER_RATE_LIMITER?: RateLimitBinding;
