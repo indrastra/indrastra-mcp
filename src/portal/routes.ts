@@ -26,6 +26,7 @@ import {
   verifyPage,
 } from "./pages";
 import { isSameOriginPost, randomToken, sha256 } from "./security";
+import { handleGoogleAuthRequest } from "./google-oauth";
 
 const VERIFICATION_TTL_MS = 30 * 60 * 1000;
 const LOGIN_TTL_MS = 15 * 60 * 1000;
@@ -570,8 +571,18 @@ async function handleLogout(request: Request, env: Env): Promise<Response> {
 }
 
 export async function handlePortalRequest(request: Request, env: Env): Promise<Response | null> {
+  const googleResponse = await handleGoogleAuthRequest(request, env);
+  if (googleResponse) return googleResponse;
   const url = new URL(request.url);
   const route = url.pathname;
+
+  // Email-link authentication is retired. Google OIDC is the sole portal sign-in method.
+  if (["/api/register", "/verify", "/api/verify", "/api/login", "/login/continue", "/api/login/continue"].includes(route)) {
+    return new Response("Email-based authentication has been retired. Use Google sign-in.", {
+      status: 410,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
 
   if (route === "/register" && request.method === "GET") return htmlResponse(registerPage(env));
   if (route === "/api/register" && request.method === "POST") return handleRegister(request, env);
