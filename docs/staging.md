@@ -23,7 +23,7 @@ Configure these repository or staging-environment secrets:
 - `CF_API_TOKEN`: Cloudflare API token with Worker deployment and D1 migration permissions scoped appropriately.
 - `CF_ACCOUNT_ID`: Cloudflare account ID.
 
-The workflow runs dependency installation, dependency audit, Wrangler type generation, TypeScript, Vitest and SQLite migration validation; pauses the six-hour Cron during deployment; applies pending migrations to staging; deploys the Worker; runs live MCP, portal, bearer-token and daily-quota acceptance; and restores the Cron schedule even when a later acceptance step fails.
+The workflow runs dependency installation, dependency audit, Wrangler type generation, TypeScript, Vitest and SQLite migration validation; pauses the six-hour Cron during deployment; applies pending migrations to staging; deploys the Worker; runs live MCP, portal, bearer-token and daily-quota acceptance; and restores the six-hour Cron only after a compatible Worker deployment succeeds. It waits for Cron removal to propagate and active harvests to drain before applying schema migrations; if the Worker deployment and one retry both fail after migration, Cron remains paused for manual recovery.
 
 Staging observability is enabled with query-string redaction. Application logs do not include bearer tokens, session credentials, email action tokens or client IP addresses.
 
@@ -34,23 +34,23 @@ The Worker supports an authenticated manual trigger at `POST /admin/harvest`. Th
 
 Never commit the token. It is configured as a Cloudflare secret on the staging Worker.
 
-## Staging data and ingestion status — 2 December 2026
+## Staging data and ingestion status — 3 December 2026
 
-The initial 450-record Blogger harvest and 59-record OAI-PMH inspection are historical baselines. Subsequent Atom backfill increased the Blogger corpus to 3,250 records. The first successful Wiki@IndraStra harvest added 10 page records with revision content.
+The initial 450-record Blogger harvest and 59-record OAI-PMH inspection are historical baselines. Subsequent Atom backfill increased the Blogger corpus to 3,600 records. The first successful Wiki@IndraStra harvest added 10 page records with revision content.
 
 Current D1 state:
 
-- `articles`: 3,260 records.
-- `articles_fts`: 3,260 rows.
-- Blogger Atom: 3,250 records.
-- Blogger historical backfill remains in progress. The preserved checkpoint is `start-index=3251&max-results=50`; an earlier source observation reported approximately 5,216 posts. The difference suggests roughly 1,966 potential records remain, subject to feed changes and deduplication. The six-hour schedule will continue bounded backfill batches after the response-size fix is verified.
+- `articles`: 3,610 records.
+- `articles_fts`: 3,610 rows.
+- Blogger Atom: 3,600 records.
+- Blogger historical backfill remains in progress. The preserved checkpoint is `start-index=3601&max-results=50`; an earlier source observation reported approximately 5,216 posts. The difference suggests roughly 1,616 potential records remain, subject to feed changes and deduplication. The six-hour schedule will continue bounded backfill batches after the response-size fix is verified.
 - Wiki@IndraStra: 10 records.
 - OAI-PMH: 469 records examined across nine runs, with 0 additions/updates. Live overlap validation found 58 HTTP identifiers in ListRecords and matched all 58 to existing Blogger canonical URLs; no unmatched identifiers were found.
 - Registry sources: three enabled entries (Blogger Atom, OAI-PMH and Wiki RecentChanges Atom).
 - D1 migrations `0001` through `0005` applied to staging only.
 - Portal test accounts, API tokens and usage records: zero after automated cleanup.
 
-The 2 December 12:00 UTC Blogger and OAI-PMH runs exceeded the previous 1 MB response cap. The Worker now uses adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response budget. The next scheduled run is still required to verify that both sources recover.
+The 2 December 12:00 UTC Blogger and OAI-PMH runs exceeded the previous 1 MB response cap. The Worker now uses adaptive Atom/RSS page-size reduction and an 8 MB OAI-PMH response budget. The 2 December 18:00 UTC run succeeded after the response-budget changes: Blogger processed 360 records (350 added), Wiki processed 10 records (10 updated), and OAI-PMH checked 58 overlapping identifiers (0 changes). The expected 3 December 00:00 UTC run is not present in D1 harvest history, despite the six-hour Cron remaining configured. Investigate the missing trigger; the next scheduled time is 06:00 UTC (11:30 IST).
 
 ## Live staging acceptance
 
@@ -67,7 +67,8 @@ The 2 December 12:00 UTC Blogger and OAI-PMH runs exceeded the previous 1 MB res
 - [x] Live D1 usage accounting and account-wide daily quota rejection (HTTP 429) pass; temporary account and token are deleted.
 - [x] Migrations 0004 and 0005 apply successfully to staging and preserve existing ingestion data.
 - [ ] Actual registration, verification and sign-in email delivery (blocked on ZeptoMail Agent and API secret).
-- [ ] Automatic six-hour scheduled harvest execution after the response-budget changes.
+- [x] 2 December 18:00 UTC scheduled harvest recovered after the response-budget changes.
+- [ ] Investigate the missing 3 December 00:00 UTC scheduled harvest trigger and verify the next six-hour execution.
 - [ ] Live repeat-harvest idempotency across subsequent scheduled runs.
 - [ ] Independent third-party AI-client integration beyond MCP Inspector.
 
