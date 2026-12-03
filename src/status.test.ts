@@ -29,6 +29,36 @@ describe("public operational status page", () => {
     expect(html).toContain("success");
   });
 
+  it("uses per-source latest runs even when they are outside the recent activity window", () => {
+    const html = buildStatusPage("staging", 10, 10, [{
+      source_id: "oai-source",
+      name: "OAI",
+      source_type: "oai-pmh",
+      content_type: "article",
+      enabled: 1,
+      harvest_interval_hours: 6,
+      last_success_at: null,
+    }], [{
+      source_id: "blog-source",
+      status: "success",
+      started_at: "2026-12-03T00:00:00Z",
+      completed_at: "2026-12-03T00:00:01Z",
+      records_seen: 10,
+      records_added: 10,
+      records_updated: 0,
+    }], [{
+      source_id: "oai-source",
+      status: "failed",
+      started_at: "2026-12-02T18:00:00Z",
+      completed_at: "2026-12-02T18:00:01Z",
+      records_seen: 0,
+      records_added: 0,
+      records_updated: 0,
+    }]);
+    expect(html).toContain("failed");
+    expect(html).not.toContain("No run recorded");
+  });
+
   it("reports a mismatch when the full-text index count differs", () => {
     const html = buildStatusPage("staging", 10, 9, [], []);
     expect(html).toContain("Mismatch");
