@@ -225,7 +225,7 @@ describe("registry response budgets", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-03T06:00:00.000Z"));
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(
-      '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Skipped entry without link</title></entry></feed>',
+      '<feed><entry><title>empty page marker</title></entry></feed>',
       { status: 200, headers: { "content-type": "application/atom+xml" } },
     ));
     const statements: Array<{ sql: string; values: unknown[] }> = [];
