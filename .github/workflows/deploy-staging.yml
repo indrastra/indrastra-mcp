@@ -503,7 +503,7 @@ jobs:
             method: "POST",
             headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, "Content-Type": "application/json" },
             body: JSON.stringify({
-              sql: `UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 0, '$.lock_token', NULL, '$.lock_expires_at', NULL), updated_at = ? WHERE source = 'control' AND source_id = 'global'`,
+              sql: `UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 0), updated_at = ? WHERE source = 'control' AND source_id = 'global'`,
               params: [new Date().toISOString()]
             })
           });
@@ -549,7 +549,7 @@ jobs:
             method: "POST",
             headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, "Content-Type": "application/json" },
             body: JSON.stringify({
-              sql: `UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 0, '$.lock_token', NULL, '$.lock_expires_at', NULL), updated_at = ? WHERE source = 'control' AND source_id = 'global'`,
+              sql: `UPDATE harvest_state SET checkpoint = json_set(checkpoint, '$.paused', 0), updated_at = ? WHERE source = 'control' AND source_id = 'global'`,
               params: [new Date().toISOString()]
             })
           });
@@ -627,7 +627,7 @@ jobs:
           throw new Error("Could not confirm Cron remains paused after failed acceptance.");
           NODE
       - name: Restore Cron if cutover did not begin
-        if: failure() && steps.preflight_migration.outcome == 'success' && ((steps.worker_predeploy.outcome == 'failure' && steps.worker_predeploy_recovery.outcome == 'failure') || steps.harvest_pause.outcome == 'failure')
+        if: failure() && steps.preflight_migration.outcome == 'success' && steps.harvest_pause.outcome == 'failure'
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
