@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, feature/multi-source-registry]
+    branches: [main, feature/multi-source-registry, feature/google-oauth-production]
   pull_request:
-    branches: [main]
+    branches: [main, feature/multi-source-registry]
 
 jobs:
   checks:
