@@ -129,7 +129,36 @@ describe("portal routes", () => {
     expect(statements.some((sql) => sql.includes("INSERT INTO api_tokens"))).toBe(false);
   });
 
-  it("accepts a valid same-origin Google registration form and starts OAuth", async () => {\n    let insertedSql = "";\n    const DB = {\n      prepare: (sql: string) => {\n        insertedSql = sql;\n        return { bind: () => ({ run: async () => ({ success: true, meta: { changes: 1 } }) }) };\n      },\n    } as unknown as D1Database;\n    const response = await handlePortalRequest(\n      new Request("https://mcp.example.test/auth/google/start", {\n        method: "POST",\n        headers: {\n          Origin: "https://mcp.example.test",\n          "Content-Type": "application/x-www-form-urlencoded",\n        },\n        body: new URLSearchParams({\n          full_name: "New Test User",\n          organization: "Test Institution",\n          purpose: "Research and institutional metadata integration testing.",\n          terms: "yes",\n        }),\n      }),\n      testEnv({ DB, GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret" }),\n    );\n    expect(response?.status).toBe(303);\n    expect(response?.headers.get("Location")).toContain("accounts.google.com");\n    expect(response?.headers.get("Set-Cookie")).toContain("__Host-indrastra_mcp_oauth_tx=");\n    expect(insertedSql).toContain("INSERT INTO google_oauth_transactions");\n  });\n  it("rejects cross-origin Google registration submissions", async () => {
+  it("accepts a valid same-origin Google registration form and starts OAuth", async () => {
+    let insertedSql = "";
+    const DB = {
+      prepare: (sql: string) => {
+        insertedSql = sql;
+        return { bind: () => ({ run: async () => ({ success: true, meta: { changes: 1 } }) }) };
+      },
+    } as unknown as D1Database;
+    const response = await handlePortalRequest(
+      new Request("https://mcp.example.test/auth/google/start", {
+        method: "POST",
+        headers: {
+          Origin: "https://mcp.example.test",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          full_name: "New Test User",
+          organization: "Test Institution",
+          purpose: "Research and institutional metadata integration testing.",
+          terms: "yes",
+        }),
+      }),
+      testEnv({ DB, GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret" }),
+    );
+    expect(response?.status).toBe(303);
+    expect(response?.headers.get("Location")).toContain("accounts.google.com");
+    expect(response?.headers.get("Set-Cookie")).toContain("__Host-indrastra_mcp_oauth_tx=");
+    expect(insertedSql).toContain("INSERT INTO google_oauth_transactions");
+  });
+  it("rejects cross-origin Google registration submissions", async () => {
     const response = await handlePortalRequest(
       new Request("https://mcp.example.test/auth/google/start", {
         method: "POST",
