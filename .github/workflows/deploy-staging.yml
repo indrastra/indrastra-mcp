@@ -226,7 +226,48 @@ jobs:
           import { readFileSync } from "node:fs";
 
           const endpoint = process.env.MCP_URL;
-          async function rpc(id, method, params = {}, bearer) {
+          const d1Endpoint = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/d1/database/${process.env.STAGING_D1_DATABASE_ID}/query`;
+          async function d1(sql, params = []) {
+            const response = await fetch(d1Endpoint, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${process.env.CF_API_TOKEN}`,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({ sql, params })
+            });
+            const payload = await response.json();
+            assert.equal(response.ok, true, `D1 query returned HTTP ${response.status}: ${JSON.stringify(payload.errors ?? [])}`);
+            assert.equal(payload.success, true, `D1 query failed: ${JSON.stringify(payload.errors ?? [])}`);
+            return payload.result?.[0]?.results ?? [];
+          }
+
+          // Create a short-lived registered test identity before the first MCP handshake.
+          const testAccountId = randomUUID();
+          const testTokenId = randomUUID();
+          const testToken = `is_test_${randomBytes(32).toString("base64url")}`;
+          const testTokenHash = createHash("sha256").update(testToken).digest("hex");
+          const now = new Date().toISOString();
+          const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+          const testEmail = `mcp-acceptance-${testAccountId}@example.invalid`;
+          await d1(
+            `INSERT INTO accounts
+             (id, email, full_name, access_purpose, status, tier, terms_version, terms_accepted_at, created_at, updated_at)
+             VALUES (?, ?, 'MCP Staging Acceptance', 'Automated bearer-token acceptance test', 'active', 'community', 'acceptance-test', ?, ?, ?)`,
+            [testAccountId, testEmail, now, now, now]
+          );
+          try {
+            await d1(
+              `INSERT INTO api_tokens (id, account_id, name, token_prefix, token_hash, status, created_at, expires_at)
+               VALUES (?, ?, 'Staging acceptance token', ?, ?, 'active', ?, ?)`,
+              [testTokenId, testAccountId, testToken.slice(0, 16), testTokenHash, now, expiresAt]
+            );
+          } catch (error) {
+            await d1("DELETE FROM accounts WHERE id = ?", [testAccountId]);
+            throw error;
+          }
+
+          async function rpc(id, method, params = {}, bearer = testToken) {
             const headers = {
               "Content-Type": "application/json",
               "Accept": "application/json, text/event-stream",
@@ -316,22 +357,6 @@ jobs:
           assert.equal(dashboardResponse.headers.get("location"), "/login");
 
           // Exercise the real D1-backed bearer-token and account-wide quota path.
-          const d1Endpoint = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/d1/database/${process.env.STAGING_D1_DATABASE_ID}/query`;
-          async function d1(sql, params = []) {
-            const response = await fetch(d1Endpoint, {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${process.env.CF_API_TOKEN}`,
-                "Content-Type": "application/json"
-              },
-              body: JSON.stringify({ sql, params })
-            });
-            const payload = await response.json();
-            assert.equal(response.ok, true, `D1 query returned HTTP ${response.status}: ${JSON.stringify(payload.errors ?? [])}`);
-            assert.equal(payload.success, true, `D1 query failed: ${JSON.stringify(payload.errors ?? [])}`);
-            return payload.result?.[0]?.results ?? [];
-          }
-
           const oaiOverlap = { identifiers: 0, matched: 0, unmatched: 0, diagnostic_error: null };
           try {
             const oaiResponse = await fetch("https://oai.indrastra.com/?verb=ListRecords&metadataPrefix=oai_dc", {
@@ -361,29 +386,11 @@ jobs:
             oaiOverlap.diagnostic_error = error instanceof Error ? error.name : "unknown";
           }
 
-          const testAccountId = randomUUID();
-          const testTokenId = randomUUID();
-          const testToken = `is_test_${randomBytes(32).toString("base64url")}`;
-          const testTokenHash = createHash("sha256").update(testToken).digest("hex");
-          const now = new Date().toISOString();
-          const testEmail = `mcp-acceptance-${testAccountId}@example.invalid`;
           const stagingConfig = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
           const dailyQuota = Number(stagingConfig.env.staging.vars.COMMUNITY_DAILY_QUOTA);
           assert.ok(Number.isInteger(dailyQuota) && dailyQuota > 0);
 
           try {
-            await d1(
-              `INSERT INTO accounts
-               (id, email, full_name, access_purpose, status, tier, terms_version, terms_accepted_at, created_at, updated_at)
-               VALUES (?, ?, 'MCP Staging Acceptance', 'Automated bearer-token acceptance test', 'active', 'community', 'acceptance-test', ?, ?, ?)`,
-              [testAccountId, testEmail, now, now, now]
-            );
-            await d1(
-              `INSERT INTO api_tokens (id, account_id, name, token_prefix, token_hash, status, created_at)
-               VALUES (?, ?, 'Staging acceptance token', ?, ?, 'active', ?)`,
-              [testTokenId, testAccountId, testToken.slice(0, 16), testTokenHash, now]
-            );
-
             const authenticatedStatus = await rpc(8, "tools/call", {
               name: "server_status",
               arguments: {}
