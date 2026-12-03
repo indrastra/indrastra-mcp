@@ -1,0 +1,42 @@
+name: MCP Client Protocol Smoke Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mcp-client-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install and run MCP Inspector client
+        run: |
+          npx --yes @modelcontextprotocol/inspector@latest --cli \
+            "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp" \
+            --method tools/list --format json > tools.json
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const payload = JSON.parse(fs.readFileSync("tools.json", "utf8"));
+          const tools = payload.result?.tools ?? payload.tools ?? [];
+          const names = tools.map((tool) => tool.name);
+          for (const required of ["search_indrastra", "get_latest_articles", "get_harvest_status", "server_status"]) {
+            if (!names.includes(required)) throw new Error("MCP Inspector did not discover " + required);
+          }
+          console.log("MCP Inspector discovered", names.length, "tools:", names.join(", "));
+          NODE
+
+      - name: Call server_status through MCP Inspector
+        run: |
+          npx --yes @modelcontextprotocol/inspector@latest --cli \
+            "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp" \
+            --method tools/call --tool-name server_status --format json > status.json
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const payload = JSON.parse(fs.readFileSync("status.json", "utf8"));
+          const text = JSON.stringify(payload);
+          if (!text.includes("staging") || !text.includes("wiki-indrastra")) {
+            throw new Error("MCP Inspector server_status did not report staging Wiki registry");
+          }
+          console.log("MCP Inspector server_status: PASS");
+          NODE

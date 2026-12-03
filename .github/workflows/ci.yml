@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/multi-source-registry, feature/google-oauth-production, feature/staging-landing-page-redesign]
   pull_request:
-    branches: [main]
+    branches: [main, feature/multi-source-registry, feature/google-oauth-production]
 
 jobs:
   checks:
@@ -14,7 +14,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit production and development dependencies
+        run: npm audit --audit-level=high
       - run: npx wrangler types
       - run: npx tsc --noEmit
       - run: npx vitest run
+      - name: Validate D1 migration against disposable SQLite fixture
+        run: python3 tests/migration_validation.py

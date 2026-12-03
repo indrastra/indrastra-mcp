@@ -1,0 +1,169 @@
+name: Deploy Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_confirmation:
+        description: Type RELEASE to authorize the production deployment
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indrastra-mcp-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-production:
+    if: ${{ inputs.release_confirmation == 'RELEASE' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit and validate release
+        run: |
+          npm audit --audit-level=high
+          npx wrangler types
+          npx tsc --noEmit
+          npx vitest run
+          python3 tests/migration_validation.py
+      - name: Validate production deployment bundle
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          command: deploy --env production --dry-run
+      - name: Verify production credentials and release secrets
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          CPAAS_API_KEY: ${{ secrets.CPAAS_API_KEY }}
+        run: |
+          npx wrangler whoami
+          for NAME in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET CPAAS_API_KEY; do
+            test -n "${!NAME}" || {
+              echo "::error::Missing production GitHub Environment secret: $NAME"
+              exit 1
+            }
+          done
+      - name: Establish verified legacy D1 migration baseline
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          PRODUCTION_D1_DATABASE_ID: ea268d6b-43bd-4d35-88ce-21d6a19eaef0
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          const endpoint = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/d1/database/${process.env.PRODUCTION_D1_DATABASE_ID}/query`;
+          async function query(sql, params = []) {
+            const response = await fetch(endpoint, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ sql, params })
+            });
+            const payload = await response.json();
+            assert.equal(response.ok, true, `D1 HTTP ${response.status}`);
+            assert.equal(payload.success, true, JSON.stringify(payload.errors ?? []));
+            return payload.result?.[0]?.results ?? [];
+          }
+          const tables = (await query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")).map(x => x.name);
+          assert.deepEqual(tables.filter(name => name !== "d1_migrations"), ["articles", "articles_fts", "harvest_runs", "harvest_state"],
+            "Production D1 is not the verified legacy schema; refusing automatic baseline.");
+          const counts = await query("SELECT (SELECT COUNT(*) FROM articles) AS articles, (SELECT COUNT(*) FROM harvest_runs) AS runs, (SELECT COUNT(*) FROM harvest_state) AS state");
+          assert.equal(Number(counts[0].articles), 0, "Production articles table is not empty; manual reconciliation is required.");
+          assert.equal(Number(counts[0].runs), 0, "Production harvest history is not empty; manual reconciliation is required.");
+          assert.equal(Number(counts[0].state), 0, "Production harvest state is not empty; manual reconciliation is required.");
+          const columns = (await query("PRAGMA table_info(articles)")).map(x => x.name);
+          assert.deepEqual(columns, ["id","source","source_identifier","title","author","publication_date","updated_date","abstract","content","url","categories_json","ark_identifier","source_datestamp","last_harvested","content_hash","created_at"]);
+          const history = await query("SELECT name FROM sqlite_master WHERE type='table' AND name='d1_migrations'");
+          if (history.length === 0) {
+            await query("CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)");
+            await query("INSERT INTO d1_migrations (name) VALUES ('0001_initial.sql'), ('0002_articles_fts.sql')");
+            console.log("Recorded the verified 0001/0002 legacy schema baseline; no application tables were changed.");
+          } else {
+            const applied = (await query("SELECT name FROM d1_migrations ORDER BY id")).map(x => x.name);
+            assert.ok(applied.includes("0001_initial.sql") && applied.includes("0002_articles_fts.sql"),
+              "Existing migration history does not match the verified legacy baseline.");
+            console.log("Existing production migration baseline verified.");
+          }
+          NODE
+      - name: Apply additive and registry production migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          command: d1 migrations apply indrastra-mcp-db --env production --remote
+      - name: Initialize production harvest control row
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          PRODUCTION_D1_DATABASE_ID: ea268d6b-43bd-4d35-88ce-21d6a19eaef0
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/d1/database/${process.env.PRODUCTION_D1_DATABASE_ID}/query`;
+          const response = await fetch(endpoint, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sql: `INSERT OR IGNORE INTO harvest_state (source, source_id, checkpoint, updated_at)
+                    VALUES ('control', 'global', '{"paused":0,"lock_token":null,"lock_expires_at":null}', CURRENT_TIMESTAMP)`,
+              params: []
+            })
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.success !== true) throw new Error("Could not initialize production harvest control.");
+          NODE
+      - name: Deploy production Worker and custom domain
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          command: deploy --env production
+      - name: Provision production Worker secrets
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          CPAAS_API_KEY: ${{ secrets.CPAAS_API_KEY }}
+        run: |
+          printf '%s' "$GOOGLE_CLIENT_ID" | npx wrangler secret put GOOGLE_CLIENT_ID --env production
+          printf '%s' "$GOOGLE_CLIENT_SECRET" | npx wrangler secret put GOOGLE_CLIENT_SECRET --env production
+          printf '%s' "$CPAAS_API_KEY" | npx wrangler secret put CPAAS_API_KEY --env production
+      - name: Verify production health, domain, and MCP protocol
+        env:
+          MCP_URL: https://mcp.indrastra.com/mcp
+        run: |
+          curl --fail-with-body --silent --show-error --retry 10 --retry-delay 5 https://mcp.indrastra.com/health | jq -e '.status == "available" and .stage == "production"'
+          PAGE="$(curl --fail-with-body --silent --show-error https://mcp.indrastra.com/)"
+          echo "$PAGE" | grep -q "#0052D0"
+          echo "$PAGE" | grep -q "#EFEFEF"
+          echo "$PAGE" | grep -q "indrastra-mcp-transparent.png"
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          const response = await fetch(process.env.MCP_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "IndraStra production smoke test", version: "1.0.0" } } })
+          });
+          assert.ok([200, 401].includes(response.status), `Unexpected MCP endpoint status: ${response.status}`);
+          if (response.status === 200) {
+            const raw = await response.text();
+            const line = raw.split(/\r?\n/).find(x => x.startsWith("data:"));
+            const payload = JSON.parse(line ? line.slice(5).trim() : raw);
+            assert.equal(payload.error, undefined);
+            assert.ok(payload.result?.serverInfo?.name);
+          }
+          console.log("Production MCP endpoint is reachable; authenticated tools require a provisioned API token.");
+          NODE

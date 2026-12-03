@@ -31,3 +31,28 @@ describe("FTS5 migration", () => {
     expect(fts).toContain("rebuild");
   });
 });
+
+
+describe("multi-source registry migration", () => {
+  const migration = readFileSync("migrations/0003_multi_source_registry.sql", "utf8");
+
+  it("preserves article rowids during source-aware table rebuild", () => {
+    expect(migration).toContain("INSERT INTO articles (\n  rowid, id,");
+    expect(migration).toContain("FROM articles_legacy;");
+  });
+
+  it("drops legacy index names before recreating indexes on rebuilt tables", () => {
+    expect(migration).toContain("DROP INDEX IF EXISTS idx_articles_publication_date;");
+    expect(migration).toContain("DROP INDEX IF EXISTS idx_articles_source;");
+    expect(migration).toContain("DROP INDEX IF EXISTS idx_harvest_runs_source_started;");
+    expect(migration).toContain("CREATE INDEX IF NOT EXISTS idx_articles_publication_date ON articles(publication_date DESC);");
+    expect(migration).toContain("CREATE INDEX IF NOT EXISTS idx_harvest_runs_source_started ON harvest_runs(source, started_at DESC);");
+  });
+
+  it("rebuilds FTS5 after restoring the article catalogue and creates maintenance triggers", () => {
+    expect(migration).toContain("INSERT INTO articles_fts(articles_fts) VALUES ('rebuild');");
+    expect(migration).toContain("CREATE TRIGGER articles_fts_insert");
+    expect(migration).toContain("CREATE TRIGGER articles_fts_update");
+    expect(migration).toContain("CREATE TRIGGER articles_fts_delete");
+  });
+});

@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { buildLandingPage } from "./landing";
+
+describe("public landing page", () => {
+  const sources = [{
+    source_id: "blog",
+    name: "IndraStra <Blog>",
+    source_type: "atom",
+    enabled: 1,
+    harvest_interval_hours: 6,
+    content_type: "article",
+    last_success_at: "2026-12-01T10:00:00Z",
+  }, {
+    source_id: "wiki",
+    name: "Wiki@IndraStra",
+    source_type: "atom",
+    enabled: 0,
+    harvest_interval_hours: 6,
+    content_type: "wiki-page",
+    last_success_at: null,
+  }];
+
+  it("renders the redesigned service overview, endpoint, tools, sources and account links", () => {
+    const html = buildLandingPage("staging", sources);
+    expect(html).toContain("Staging environment");
+    expect(html).toContain("IndraStra &lt;Blog&gt;");
+    expect(html).toContain("Every 6 hours");
+    expect(html).toContain("Paused");
+    expect(html).toContain("Registered source connectors");
+    expect(html).toContain("Knowledge, connected to");
+    expect(html).toContain("https://indrastra-mcp-staging.indrastra1.workers.dev/mcp");
+    expect(html).toContain("Streamable HTTP");
+    expect(html).toContain("Bearer token required");
+    expect(html).toContain("search_indrastra");
+    expect(html).toContain("get_article");
+    expect(html).toContain("get_latest_articles");
+    expect(html).toContain("get_harvest_status");
+    expect(html).toContain("server_status");
+    expect(html).toContain("OAuth 2.1 interoperability is a planned enhancement");
+    expect(html).toContain("oauth-interoperability.md");
+    expect(html).toContain("#0052D0");
+    expect(html).toContain("#EFEFEF");
+    expect(html).toContain("indrastra-mcp-transparent.png");
+    expect(html).toContain('href="/register"');
+    expect(html).toContain('href="/login"');
+    expect(html).toContain('href="/service-status"');
+    expect(html).toContain('href="/dashboard"');
+    expect(html).toContain("support@indrastra.com");
+    expect(html).toContain('href="/health"');
+    expect(html).toContain("2");
+    expect(html).toContain("Available MCP tools");
+  });
+
+  it("explains when email-dependent registration is not configured", () => {
+    const html = buildLandingPage("staging", [], false);
+    expect(html).toContain("Account registration and sign-in are temporarily unavailable");
+    expect(html).toContain('href="/register"');
+    expect(html).toContain('href="/login"');
+    expect(html).toContain("0");
+    expect(html).toContain("Registered sources");
+  });
+
+  it("renders a fallback when the registry is unavailable", () => {
+    const html = buildLandingPage("development", []);
+    expect(html).toContain("Source registry information is temporarily unavailable");
+  });
+
+  it("escapes source-controlled content in both source cards and registry table", () => {
+    const html = buildLandingPage("staging", [{
+      source_id: 'x"><script>alert(1)</script>',
+      name: '<img src=x onerror=alert(1)>',
+      source_type: "atom",
+      enabled: 1,
+      harvest_interval_hours: 6,
+      content_type: '<script>alert(2)</script>',
+      last_success_at: "not-a-date<script>alert(3)</script>",
+    }]);
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    expect(html).toContain("&lt;script&gt;alert(2)&lt;/script&gt;");
+    expect(html).not.toContain('<img src=x onerror=alert(1)>');
+    expect(html).not.toContain('<script>alert(2)</script>');
+  });
+});

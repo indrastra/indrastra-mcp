@@ -24,12 +24,33 @@
   "env": {
     "staging": {
       "name": "indrastra-mcp-staging",
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "logs": {
+          "enabled": true,
+          "invocation_logs": true,
+          "head_sampling_rate": 1
+        },
+        "redact_query_string": true
+      },
       "vars": {
         "MCP_SERVER_NAME": "IndraStra MCP (Staging)",
         "MCP_SERVER_VERSION": "0.1.0-staging",
         "OAI_PMH_BASE_URL": "https://oai.indrastra.com/",
         "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom&max-results=50",
-        "DEPLOYMENT_STAGE": "staging"
+        "DEPLOYMENT_STAGE": "staging",
+        "TERMS_URL": "https://www.indrastra.com/p/legal-kit-copyright-indrastra-global.html",
+        "PRIVACY_URL": "https://www.indrastra.com/p/privacy-policy.html",
+        "CPAAS_FROM_EMAIL": "noreply.mcp@notify.indrastra.net",
+        "CPAAS_FROM_NAME": "IndraStra MCP",
+        "PORTAL_TERMS_VERSION": "legal-kit-current",
+        "MCP_AUTH_REQUIRED": "true",
+        "APP_BASE_URL": "https://indrastra-mcp-staging.indrastra1.workers.dev",
+        "COMMUNITY_DAILY_QUOTA": "10000",
+        "INSTITUTIONAL_DAILY_QUOTA": "100000",
+        "PARTNER_DAILY_QUOTA": "500000",
+        "CPAAS_API_URL": "https://cpaas.zoho.com/v1.1/email"
       },
       "d1_databases": [
         {
@@ -43,16 +64,77 @@
         "crons": [
           "0 */6 * * *"
         ]
-      }
+      },
+      "ratelimits": [
+        {
+          "name": "MCP_COMMUNITY_RATE_LIMITER",
+          "namespace_id": "3001",
+          "simple": {
+            "limit": 120,
+            "period": 60
+          }
+        },
+        {
+          "name": "MCP_INSTITUTIONAL_RATE_LIMITER",
+          "namespace_id": "3002",
+          "simple": {
+            "limit": 600,
+            "period": 60
+          }
+        },
+        {
+          "name": "MCP_PARTNER_RATE_LIMITER",
+          "namespace_id": "3003",
+          "simple": {
+            "limit": 1200,
+            "period": 60
+          }
+        },
+        {
+          "name": "REGISTRATION_RATE_LIMITER",
+          "namespace_id": "3004",
+          "simple": {
+            "limit": 10,
+            "period": 60
+          }
+        },
+        {
+          "name": "EMAIL_RATE_LIMITER",
+          "namespace_id": "3005",
+          "simple": {
+            "limit": 3,
+            "period": 60
+          }
+        }
+      ]
     },
     "production": {
       "name": "indrastra-mcp",
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "logs": {
+          "enabled": true,
+          "invocation_logs": true,
+          "head_sampling_rate": 1
+        },
+        "redact_query_string": true
+      },
       "vars": {
         "MCP_SERVER_NAME": "IndraStra MCP",
         "MCP_SERVER_VERSION": "0.1.0",
         "OAI_PMH_BASE_URL": "https://oai.indrastra.com/",
         "ATOM_FEED_URL": "https://www.indrastra.com/feeds/posts/default?alt=atom&max-results=50",
-        "DEPLOYMENT_STAGE": "production"
+        "DEPLOYMENT_STAGE": "production",
+        "TERMS_URL": "https://www.indrastra.com/p/legal-kit-copyright-indrastra-global.html",
+        "PRIVACY_URL": "https://www.indrastra.com/p/privacy-policy.html",
+        "PORTAL_TERMS_VERSION": "legal-kit-current",
+        "MCP_AUTH_REQUIRED": "true",
+        "APP_BASE_URL": "https://mcp.indrastra.com",
+        "GOOGLE_REDIRECT_URI": "https://mcp.indrastra.com/auth/google/callback",
+        "COMMUNITY_DAILY_QUOTA": "10000",
+        "INSTITUTIONAL_DAILY_QUOTA": "100000",
+        "PARTNER_DAILY_QUOTA": "500000"
       },
       "d1_databases": [
         {
@@ -62,11 +144,59 @@
           "migrations_dir": "migrations"
         }
       ],
+      "routes": [
+        {
+          "pattern": "mcp.indrastra.com",
+          "custom_domain": true
+        }
+      ],
       "triggers": {
         "crons": [
           "0 */3 * * *"
         ]
-      }
+      },
+      "ratelimits": [
+        {
+          "name": "MCP_COMMUNITY_RATE_LIMITER",
+          "namespace_id": "3011",
+          "simple": {
+            "limit": 120,
+            "period": 60
+          }
+        },
+        {
+          "name": "MCP_INSTITUTIONAL_RATE_LIMITER",
+          "namespace_id": "3012",
+          "simple": {
+            "limit": 600,
+            "period": 60
+          }
+        },
+        {
+          "name": "MCP_PARTNER_RATE_LIMITER",
+          "namespace_id": "3013",
+          "simple": {
+            "limit": 1200,
+            "period": 60
+          }
+        },
+        {
+          "name": "REGISTRATION_RATE_LIMITER",
+          "namespace_id": "3014",
+          "simple": {
+            "limit": 3,
+            "period": 60
+          }
+        },
+        {
+          "name": "EMAIL_RATE_LIMITER",
+          "namespace_id": "3015",
+          "simple": {
+            "limit": 3,
+            "period": 60
+          }
+        }
+      ]
     }
   }
 }
