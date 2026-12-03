@@ -1,4 +1,4 @@
-import { parseFeed, type NormalizedArticle } from "./atom";
+import { parseFeed, type FeedParseOptions, type NormalizedArticle } from "./atom";
 
 const WIKI_API = "https://wiki.indrastra.com/api.php";
 const MAX_RESPONSE_BYTES = 1_000_000;
@@ -119,7 +119,7 @@ export async function enrichWikiPages(articles: NormalizedArticle[]): Promise<No
 }
 
 /** Parse a RecentChanges feed and enrich it, collapsing repeated edits to one page record. */
-export async function parseAndEnrichWikiFeed(xml: string, harvestedAt?: string): Promise<NormalizedArticle[]> {
-  const parsed = parseFeed(xml, { sourceId: "wiki-indrastra", contentType: "wiki-page", harvestedAt });
+export async function parseAndEnrichWikiFeed(xml: string, options: FeedParseOptions = {}): Promise<NormalizedArticle[]> {
+  const parsed = parseFeed(xml, { ...options, contentType: options.contentType ?? "wiki-page" });
   return enrichWikiPages(parsed.articles);
 }
