@@ -4,7 +4,7 @@ on:
   push:
     branches: ['**']
   pull_request:
-    branches: [main, feature/multi-source-registry, feature/google-oauth-production]
+    branches: [main, 'release/staging']
 
 jobs:
   checks:
