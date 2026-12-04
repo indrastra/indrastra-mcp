@@ -94,8 +94,14 @@ jobs:
             return payload.result?.[0]?.results ?? [];
           }
           const tables = (await query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")).map(x => x.name);
-          assert.deepEqual(tables.filter(name => name !== "d1_migrations"), ["articles", "articles_fts", "harvest_runs", "harvest_state"],
-            "Production D1 is not the verified legacy schema; refusing automatic baseline.");
+          const applicationTables = tables.filter(name =>
+            name !== "d1_migrations" &&
+            !name.startsWith("_cf_") &&
+            !name.startsWith("articles_fts_")
+          );
+          assert.deepEqual(applicationTables, ["articles", "articles_fts", "harvest_runs", "harvest_state"],
+            "Production D1 is not the verified legacy application schema; refusing automatic baseline.");
+          assert.ok(tables.includes("articles_fts"), "Production FTS virtual table is missing; refusing automatic baseline.");
           const counts = await query("SELECT (SELECT COUNT(*) FROM articles) AS articles, (SELECT COUNT(*) FROM harvest_runs) AS runs, (SELECT COUNT(*) FROM harvest_state) AS state");
           assert.equal(Number(counts[0].articles), 0, "Production articles table is not empty; manual reconciliation is required.");
           assert.equal(Number(counts[0].runs), 0, "Production harvest history is not empty; manual reconciliation is required.");
