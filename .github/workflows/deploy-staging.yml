@@ -6,7 +6,7 @@ name: Deploy Staging
 on:
   workflow_dispatch:
   push:
-    branches: [feature/multi-source-registry, feature/google-oauth-production]
+    branches: [release/staging]
     paths:
       - "src/**/*.ts"
       - "!src/**/*.test.ts"
@@ -30,6 +30,9 @@ jobs:
     environment: staging
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
