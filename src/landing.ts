@@ -50,7 +50,7 @@ export function buildLandingPage(stage: string, sources: LandingSource[], emailR
   const stageLabel = safeStage.toLowerCase() === "production" ? "Production" : safeStage.toLowerCase() === "staging" ? "Staging environment" : safeStage;
   const remoteMcpEndpoint = safeStage.toLowerCase() === "production"
     ? "https://mcp.indrastra.com/mcp"
-    : "${remoteMcpEndpoint}";
+    : "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp";
   const accessCopy = emailReady
     ? "Create an IndraStra MCP account, sign in, and manage API tokens from your dashboard. This staging endpoint requires a valid bearer token for MCP requests."
     : "Account registration and sign-in are temporarily unavailable while transactional email configuration is completed.";
