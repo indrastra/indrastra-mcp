@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: indrastra-mcp-production-worker-deploy
+  group: indrastra-mcp-production-deploy
   cancel-in-progress: false
 
 jobs:
@@ -35,6 +35,30 @@ jobs:
           npx wrangler types
           npx tsc --noEmit
           npx vitest run
+      - name: Verify production D1 migration compatibility (read-only)
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          PRODUCTION_D1_DATABASE_ID: ea268d6b-43bd-4d35-88ce-21d6a19eaef0
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readdir } from "node:fs/promises";
+          const expected = (await readdir("migrations")).filter(name => /^\\d+.*\\.sql$/.test(name)).sort();
+          assert.ok(expected.length > 0, "No migration files found in the checked-out release.");
+          const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/d1/database/${process.env.PRODUCTION_D1_DATABASE_ID}/query`;
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ sql: "SELECT name FROM d1_migrations ORDER BY id", params: [] })
+          });
+          const payload = await response.json();
+          assert.equal(response.ok, true, `D1 compatibility query failed: HTTP ${response.status}`);
+          assert.equal(payload.success, true, JSON.stringify(payload.errors ?? []));
+          const applied = payload.result?.[0]?.results?.map(row => row.name) ?? [];
+          assert.deepEqual(applied, expected, "Production D1 migration history does not exactly match this release; refusing Worker deployment.");
+          console.log(`Production D1 migration history verified read-only (${applied.length} migrations).`);
+          NODE
       - name: Validate production Worker bundle (dry run)
         uses: cloudflare/wrangler-action@v3
         with:
@@ -57,3 +81,10 @@ jobs:
             exit 1
           fi
           echo "Production landing page advertises the production MCP endpoint."
+      - name: Roll back Worker if post-deployment verification fails
+        if: failure() && steps.deploy.outcome == 'success'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          command: rollback --env production --message "Automatic rollback after production smoke-test failure"
