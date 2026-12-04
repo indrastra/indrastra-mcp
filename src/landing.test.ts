@@ -36,8 +36,8 @@ describe("public landing page", () => {
     expect(html).toContain("get_latest_articles");
     expect(html).toContain("get_harvest_status");
     expect(html).toContain("server_status");
-    expect(html).toContain("OAuth 2.1 interoperability is a planned enhancement");
-    expect(html).toContain("oauth-interoperability.md");
+    expect(html).toContain("OAuth 2.1 interoperability is not currently available.");
+    expect(html).not.toContain("oauth-interoperability.md");
     expect(html).toContain("#0052D0");
     expect(html).toContain("#EFEFEF");
     expect(html).toContain("indrastra-mcp-transparent.png");
