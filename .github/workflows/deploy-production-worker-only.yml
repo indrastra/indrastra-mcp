@@ -1,0 +1,59 @@
+name: Deploy Production Worker Only
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_confirmation:
+        description: Type RELEASE to authorize the production Worker deployment
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indrastra-mcp-production-worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-production-worker:
+    if: ${{ inputs.release_confirmation == 'RELEASE' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate application release
+        run: |
+          npx wrangler types
+          npx tsc --noEmit
+          npx vitest run
+      - name: Validate production Worker bundle (dry run)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          command: deploy --env production --dry-run
+      - name: Deploy production Worker and custom domain
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          command: deploy --env production
+      - name: Verify production landing page and health
+        run: |
+          curl --fail-with-body --silent --show-error --retry 10 --retry-delay 5 https://mcp.indrastra.com/health | jq -e '.status == "available" and .stage == "production"'
+          PAGE="$(curl --fail-with-body --silent --show-error https://mcp.indrastra.com/)"
+          echo "$PAGE" | grep -q 'https://mcp.indrastra.com/mcp'
+          if echo "$PAGE" | grep -q 'indrastra-mcp-staging.indrastra1.workers.dev/mcp'; then
+            echo "::error::Production landing page still exposes the staging MCP endpoint."
+            exit 1
+          fi
+          echo "Production landing page advertises the production MCP endpoint."
