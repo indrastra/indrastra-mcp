@@ -55,7 +55,7 @@ describe("public landing page", () => {
     const html = buildLandingPage("production", sources);
     expect(html).toContain("https://mcp.indrastra.com/mcp");
     expect(html).not.toContain("https://indrastra-mcp-staging.indrastra1.workers.dev/mcp");
-    expect(html.match(/https:\/\/mcp\.indrastra\.com\/mcp/g)).toHaveLength(2);
+    expect(html.match(/https:\/\/mcp\.indrastra\.com\/mcp/g)).toHaveLength(3);
   });
 
   it("explains when email-dependent registration is not configured", () => {
