@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feature/multi-source-registry, feature/google-oauth-production, feature/staging-landing-page-redesign]
+    branches: ['**']
   pull_request:
     branches: [main, feature/multi-source-registry, feature/google-oauth-production]
 
