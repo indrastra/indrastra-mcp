@@ -108,7 +108,7 @@ jobs:
           }
 
           const expectedMigrations = readdirSync("migrations")
-            .filter(name => /^\\d+_.+\\.sql$/.test(name))
+            .filter(name => /^\d+_.+\.sql$/.test(name))
             .sort();
           const appliedMigrations = (await query("SELECT name FROM d1_migrations ORDER BY id")).map(row => row.name);
           assert.deepEqual(appliedMigrations, expectedMigrations,
