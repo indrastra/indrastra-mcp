@@ -3,6 +3,10 @@ name: Deploy Production
 on:
   workflow_dispatch:
     inputs:
+      release_sha:
+        description: Exact 40-character main commit SHA approved for this release
+        required: true
+        type: string
       release_confirmation:
         description: Type RELEASE to authorize the production deployment
         required: true
@@ -21,9 +25,23 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
+      - name: Validate approved release SHA against current main
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          if ! [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::release_sha must be a full 40-character lowercase commit SHA."
+            exit 1
+          fi
+          MAIN_SHA="$(git ls-remote https://github.com/${GITHUB_REPOSITORY}.git refs/heads/main | awk '{print $1}')"
+          if [ -z "$MAIN_SHA" ] || [ "$MAIN_SHA" != "$RELEASE_SHA" ]; then
+            echo "::error::Approved SHA does not match current main. Refusing production deployment."
+            exit 1
+          fi
+          echo "Approved SHA matches current main: $MAIN_SHA"
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ inputs.release_sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
