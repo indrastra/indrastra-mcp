@@ -48,14 +48,31 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          PRODUCTION_D1_DATABASE_ID: ea268d6b-43bd-4d35-88ce-21d6a19eaef0
         run: |
-          npx wrangler whoami
-          for NAME in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
+          for NAME in CF_API_TOKEN CF_ACCOUNT_ID GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
             test -n "${!NAME}" || {
               echo "::error::Missing production GitHub Environment secret: $NAME"
               exit 1
             }
           done
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          const headers = { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, "Content-Type": "application/json" };
+          const account = process.env.CF_ACCOUNT_ID;
+          const domainsResponse = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/domains`, { headers });
+          const domainsPayload = await domainsResponse.json();
+          assert.equal(domainsResponse.ok, true, `Workers domain permission check failed: HTTP ${domainsResponse.status} ${JSON.stringify(domainsPayload.errors ?? [])}`);
+          assert.equal(domainsPayload.success, true, "Cloudflare rejected Workers domain permission check.");
+          console.log("Cloudflare Workers Editor permission verified for Worker domain management.");
+          const d1Response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${process.env.PRODUCTION_D1_DATABASE_ID}/query`, {
+            method: "POST", headers, body: JSON.stringify({ sql: "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name", params: [] })
+          });
+          const d1Payload = await d1Response.json();
+          assert.equal(d1Response.ok, true, `D1 permission check failed: HTTP ${d1Response.status} ${JSON.stringify(d1Payload.errors ?? [])}`);
+          assert.equal(d1Payload.success, true, "Cloudflare rejected D1 permission check.");
+          console.log("Cloudflare D1 permission verified with a read-only schema query.");
+          NODE
       - name: Establish verified legacy D1 migration baseline
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
