@@ -51,6 +51,13 @@ describe("public landing page", () => {
     expect(html).toContain("Available MCP tools");
   });
 
+  it("uses the production custom-domain MCP endpoint on the production landing page", () => {
+    const html = buildLandingPage("production", sources);
+    expect(html).toContain("https://mcp.indrastra.com/mcp");
+    expect(html).not.toContain("https://indrastra-mcp-staging.indrastra1.workers.dev/mcp");
+    expect(html.match(/https:\/\/mcp\.indrastra\.com\/mcp/g)).toHaveLength(2);
+  });
+
   it("explains when email-dependent registration is not configured", () => {
     const html = buildLandingPage("staging", [], false);
     expect(html).toContain("Account registration and sign-in are temporarily unavailable");
