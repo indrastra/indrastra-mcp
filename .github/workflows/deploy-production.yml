@@ -73,7 +73,7 @@ jobs:
           assert.equal(d1Payload.success, true, "Cloudflare rejected D1 permission check.");
           console.log("Cloudflare D1 permission verified with a read-only schema query.");
           NODE
-      - name: Establish verified legacy D1 migration baseline
+      - name: Verify production D1 schema and migration history
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
@@ -81,6 +81,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
+          import { readdirSync } from "node:fs";
           const endpoint = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/d1/database/${process.env.PRODUCTION_D1_DATABASE_ID}/query`;
           async function query(sql, params = []) {
             const response = await fetch(endpoint, {
@@ -93,32 +94,40 @@ jobs:
             assert.equal(payload.success, true, JSON.stringify(payload.errors ?? []));
             return payload.result?.[0]?.results ?? [];
           }
-          const tables = (await query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")).map(x => x.name);
-          const applicationTables = tables.filter(name =>
-            name !== "d1_migrations" &&
-            !name.startsWith("_cf_") &&
-            !name.startsWith("articles_fts_")
-          );
-          assert.deepEqual(applicationTables, ["articles", "articles_fts", "harvest_runs", "harvest_state"],
-            "Production D1 is not the verified legacy application schema; refusing automatic baseline.");
-          assert.ok(tables.includes("articles_fts"), "Production FTS virtual table is missing; refusing automatic baseline.");
-          const counts = await query("SELECT (SELECT COUNT(*) FROM articles) AS articles, (SELECT COUNT(*) FROM harvest_runs) AS runs, (SELECT COUNT(*) FROM harvest_state) AS state");
-          assert.equal(Number(counts[0].articles), 0, "Production articles table is not empty; manual reconciliation is required.");
-          assert.equal(Number(counts[0].runs), 0, "Production harvest history is not empty; manual reconciliation is required.");
-          assert.equal(Number(counts[0].state), 0, "Production harvest state is not empty; manual reconciliation is required.");
-          const columns = (await query("PRAGMA table_info(articles)")).map(x => x.name);
-          assert.deepEqual(columns, ["id","source","source_identifier","title","author","publication_date","updated_date","abstract","content","url","categories_json","ark_identifier","source_datestamp","last_harvested","content_hash","created_at"]);
-          const history = await query("SELECT name FROM sqlite_master WHERE type='table' AND name='d1_migrations'");
-          if (history.length === 0) {
-            await query("CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)");
-            await query("INSERT INTO d1_migrations (name) VALUES ('0001_initial.sql'), ('0002_articles_fts.sql')");
-            console.log("Recorded the verified 0001/0002 legacy schema baseline; no application tables were changed.");
-          } else {
-            const applied = (await query("SELECT name FROM d1_migrations ORDER BY id")).map(x => x.name);
-            assert.ok(applied.includes("0001_initial.sql") && applied.includes("0002_articles_fts.sql"),
-              "Existing migration history does not match the verified legacy baseline.");
-            console.log("Existing production migration baseline verified.");
+
+          // This step is deliberately read-only. Never create or rewrite migration history here.
+          const tableNames = (await query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")).map(row => row.name);
+          const requiredTables = [
+            "accounts", "account_daily_usage", "account_events", "account_sessions",
+            "api_token_usage", "api_tokens", "articles", "articles_fts",
+            "email_action_tokens", "google_identities", "google_oauth_transactions",
+            "harvest_runs", "harvest_state", "sources", "d1_migrations"
+          ];
+          for (const name of requiredTables) {
+            assert.ok(tableNames.includes(name), `Required production D1 table is missing: ${name}`);
           }
+
+          const expectedMigrations = readdirSync("migrations")
+            .filter(name => /^\d+_.+\.sql$/.test(name))
+            .sort();
+          const appliedMigrations = (await query("SELECT name FROM d1_migrations ORDER BY id")).map(row => row.name);
+          assert.deepEqual(appliedMigrations, expectedMigrations,
+            "Production D1 migration history does not exactly match repository migrations; refusing deployment.");
+
+          async function assertColumns(table, expected) {
+            const actual = (await query(`PRAGMA table_info(${table})`)).map(row => row.name);
+            for (const column of expected) {
+              assert.ok(actual.includes(column), `Production D1 ${table} is missing required column: ${column}`);
+            }
+          }
+          await assertColumns("articles", ["id", "source", "source_id", "content_type", "title", "url", "last_harvested"]);
+          await assertColumns("harvest_state", ["source", "source_id", "checkpoint", "ingestion_watermark", "ingestion_scan_started_at"]);
+          await assertColumns("api_tokens", ["account_id", "token_hash", "status", "expires_at"]);
+          await assertColumns("google_oauth_transactions", ["state_hash", "nonce", "code_verifier", "browser_binding_hash"]);
+
+          const counts = await query("SELECT (SELECT COUNT(*) FROM articles) AS articles, (SELECT COUNT(*) FROM harvest_runs) AS runs, (SELECT COUNT(*) FROM harvest_state) AS harvest_state, (SELECT COUNT(*) FROM accounts) AS accounts, (SELECT COUNT(*) FROM api_tokens) AS api_tokens");
+          console.log("Verified production D1 schema and migration history without modifying database records.");
+          console.log(JSON.stringify({ appliedMigrations, rowCounts: counts[0] }, null, 2));
           NODE
       - name: Apply additive and registry production migrations
         uses: cloudflare/wrangler-action@v3
