@@ -48,10 +48,9 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          CPAAS_API_KEY: ${{ secrets.CPAAS_API_KEY }}
         run: |
           npx wrangler whoami
-          for NAME in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET CPAAS_API_KEY; do
+          for NAME in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
             test -n "${!NAME}" || {
               echo "::error::Missing production GitHub Environment secret: $NAME"
               exit 1
@@ -136,11 +135,9 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          CPAAS_API_KEY: ${{ secrets.CPAAS_API_KEY }}
         run: |
           printf '%s' "$GOOGLE_CLIENT_ID" | npx wrangler secret put GOOGLE_CLIENT_ID --env production
           printf '%s' "$GOOGLE_CLIENT_SECRET" | npx wrangler secret put GOOGLE_CLIENT_SECRET --env production
-          printf '%s' "$CPAAS_API_KEY" | npx wrangler secret put CPAAS_API_KEY --env production
       - name: Verify production health, domain, and MCP protocol
         env:
           MCP_URL: https://mcp.indrastra.com/mcp
