@@ -48,6 +48,9 @@ export function buildLandingPage(stage: string, sources: LandingSource[], emailR
     </tr>`).join("");
   const safeStage = escapeHtml(stage || "development");
   const stageLabel = safeStage.toLowerCase() === "production" ? "Production" : safeStage.toLowerCase() === "staging" ? "Staging environment" : safeStage;
+  const remoteMcpEndpoint = safeStage.toLowerCase() === "production"
+    ? "https://mcp.indrastra.com/mcp"
+    : "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp";
   const accessCopy = emailReady
     ? "Create an IndraStra MCP account, sign in, and manage API tokens from your dashboard. This staging endpoint requires a valid bearer token for MCP requests."
     : "Account registration and sign-in are temporarily unavailable while transactional email configuration is completed.";
@@ -133,8 +136,8 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shel
       </div>
       <aside class="hero-panel">
         <div class="panel-label">Remote MCP endpoint</div>
-        <div class="endpoint">https://indrastra-mcp-staging.indrastra1.workers.dev/mcp</div>
-        <button class="copy" type="button" data-copy="https://indrastra-mcp-staging.indrastra1.workers.dev/mcp">Copy endpoint</button>
+        <div class="endpoint">${remoteMcpEndpoint}</div>
+        <button class="copy" type="button" data-copy="${remoteMcpEndpoint}">Copy endpoint</button>
         <div class="panel-line"></div>
         <div class="panel-foot"><span>Transport</span><strong>Streamable HTTP</strong></div>
         <div class="panel-foot"><span>Access</span><strong>Bearer token required</strong></div>
@@ -185,7 +188,7 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shel
   <section class="section">
     <div class="split">
       <div class="surface"><h3>Authentication and account controls</h3><p>${accessCopy}</p><div class="codebox">Authorization: Bearer &lt;YOUR_API_TOKEN&gt;<br><br><span class="dim">Keep API tokens private. Do not place them in public code, browser URLs or shared prompts.</span></div><p style="margin-top:14px"><a href="/login">Sign in</a> · <a href="/register">Create account</a> · <a href="/dashboard">Account dashboard</a></p></div>
-      <div class="surface"><h3>Standards and client compatibility</h3><p>The service exposes remote MCP over Streamable HTTP. Client support depends on each application's MCP transport and authentication capabilities.</p><div class="codebox">Endpoint<br>https://indrastra-mcp-staging.indrastra1.workers.dev/mcp<br><br>Transport<br>Streamable HTTP<br><br>Authentication<br>IndraStra API bearer token</div><p style="margin-top:14px">OAuth 2.1 interoperability is a planned enhancement, not yet available on this staging service. See the <a href="https://github.com/indrastra/indrastra-mcp/blob/docs/mcp-oauth-interoperability-architecture/docs/oauth-interoperability.md">OAuth architecture proposal</a>.</p></div>
+      <div class="surface"><h3>Standards and client compatibility</h3><p>The service exposes remote MCP over Streamable HTTP. Client support depends on each application's MCP transport and authentication capabilities.</p><div class="codebox">Endpoint<br>${remoteMcpEndpoint}<br><br>Transport<br>Streamable HTTP<br><br>Authentication<br>IndraStra API bearer token</div><p style="margin-top:14px">OAuth 2.1 interoperability is a planned enhancement, not yet available on this staging service. See the <a href="https://github.com/indrastra/indrastra-mcp/blob/docs/mcp-oauth-interoperability-architecture/docs/oauth-interoperability.md">OAuth architecture proposal</a>.</p></div>
     </div>
   </section>
 
