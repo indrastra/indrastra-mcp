@@ -4,7 +4,7 @@ Production is never deployed from a feature branch. The approved path is feature
 
 ## Branch roles
 
-- `feature/*`: development. CI runs on every pushed branch and pull request.
+- `feature/*`: development. CI runs on every pushed branch and on pull requests targeting `main` or `release/staging`.
 - `release/staging`: staging release candidate. Pushes deploy this exact branch to the staging Worker and staging D1.
 - `main`: production-approved code. Production deployment is separately and manually authorized; its workflow checks out `main`.
 
