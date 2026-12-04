@@ -58,6 +58,15 @@ describe("public landing page", () => {
     expect(html.match(/https:\/\/mcp\.indrastra\.com\/mcp/g)).toHaveLength(3);
   });
 
+  it("keeps staging and feature-branch references out of the production landing page", () => {
+    const html = buildLandingPage("production", sources);
+    expect(html.toLowerCase()).not.toContain("staging");
+    expect(html).not.toContain("feature/google-oauth-production");
+    expect(html).not.toContain("oauth-interoperability.md");
+    expect(html).toContain("Authentication is provided through IndraStra API bearer tokens.");
+    expect(html).toContain("https://github.com/indrastra/indrastra-mcp/tree/main/docs");
+  });
+
   it("explains when email-dependent registration is not configured", () => {
     const html = buildLandingPage("staging", [], false);
     expect(html).toContain("Account registration and sign-in are temporarily unavailable");
