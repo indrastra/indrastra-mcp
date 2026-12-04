@@ -52,9 +52,9 @@ export function buildLandingPage(stage: string, sources: LandingSource[], emailR
     ? "https://mcp.indrastra.com/mcp"
     : "https://indrastra-mcp-staging.indrastra1.workers.dev/mcp";
   const accessCopy = emailReady
-    ? "Create an IndraStra MCP account, sign in, and manage API tokens from your dashboard. This staging endpoint requires a valid bearer token for MCP requests."
+    ? "Create an IndraStra MCP account, sign in, and manage API tokens from your dashboard. MCP requests require a valid bearer token."
     : "Account registration and sign-in are temporarily unavailable while transactional email configuration is completed.";
-  const logoUrl = "https://raw.githubusercontent.com/indrastra/indrastra-mcp/feature/google-oauth-production/public/indrastra-mcp-transparent.png";
+  const logoUrl = "https://raw.githubusercontent.com/indrastra/indrastra-mcp/main/public/indrastra-mcp-transparent.png";
   const tools = [
     ["server_status", "Service and source registry", "Check service availability, index readiness and configured publication sources."],
     ["search_indrastra", "Publication discovery", "Search the indexed catalogue by keywords, abstracts, content and categories."],
@@ -168,7 +168,7 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shel
   </section>
 
   <section class="section" id="sources">
-    <div class="section-head"><div><div class="kicker">Connected knowledge sources</div><h2>Built around source provenance.</h2></div><p class="section-intro">The live registry below is read from the staging service. Only enabled sources are scheduled for ingestion.</p></div>
+    <div class="section-head"><div><div class="kicker">Connected knowledge sources</div><h2>Built around source provenance.</h2></div><p class="section-intro">The live registry below reflects the sources configured for this deployment. Only enabled sources are scheduled for ingestion.</p></div>
     <div class="split">
       <div class="surface"><h3>Registered source connectors</h3><p>Current source registry snapshot.</p><div class="source-list">${sourceCards || "<p>No source registry records are currently available.</p>"}</div></div>
       <div class="surface"><h3>Designed for publishing infrastructure</h3><p>Current ingestion architecture supports structured feed and repository adapters.</p><div class="codebox"><span class="dim">SOURCE CONNECTORS</span><br>Atom / RSS feeds<br>OAI-PMH repositories<br>MediaWiki page enrichment<br><br><span class="dim">RETRIEVAL PIPELINE</span><br>Source registry → D1 catalogue<br>→ Full-text index → MCP tools</div></div>
@@ -188,7 +188,7 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shel
   <section class="section">
     <div class="split">
       <div class="surface"><h3>Authentication and account controls</h3><p>${accessCopy}</p><div class="codebox">Authorization: Bearer &lt;YOUR_API_TOKEN&gt;<br><br><span class="dim">Keep API tokens private. Do not place them in public code, browser URLs or shared prompts.</span></div><p style="margin-top:14px"><a href="/login">Sign in</a> · <a href="/register">Create account</a> · <a href="/dashboard">Account dashboard</a></p></div>
-      <div class="surface"><h3>Standards and client compatibility</h3><p>The service exposes remote MCP over Streamable HTTP. Client support depends on each application's MCP transport and authentication capabilities.</p><div class="codebox">Endpoint<br>${remoteMcpEndpoint}<br><br>Transport<br>Streamable HTTP<br><br>Authentication<br>IndraStra API bearer token</div><p style="margin-top:14px">OAuth 2.1 interoperability is a planned enhancement, not yet available on this staging service. See the <a href="https://github.com/indrastra/indrastra-mcp/blob/docs/mcp-oauth-interoperability-architecture/docs/oauth-interoperability.md">OAuth architecture proposal</a>.</p></div>
+      <div class="surface"><h3>Standards and client compatibility</h3><p>The service exposes remote MCP over Streamable HTTP. Client support depends on each application's MCP transport and authentication capabilities.</p><div class="codebox">Endpoint<br>${remoteMcpEndpoint}<br><br>Transport<br>Streamable HTTP<br><br>Authentication<br>IndraStra API bearer token</div><p style="margin-top:14px">Authentication is provided through IndraStra API bearer tokens. OAuth 2.1 interoperability is not currently available.</p></div>
     </div>
   </section>
 
@@ -196,7 +196,7 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shel
     <div class="section-head"><div><div class="kicker">Transparency</div><h2>Operational clarity and limitations.</h2></div></div>
     <div class="split">
       <div class="surface"><h3>Service status</h3><p>Check the operational status page for indexed catalogue counts, registered sources and recent ingestion activity.</p><a class="button button-outline" href="/service-status">View service status ↗</a></div>
-      <div class="surface"><h3>Important limitations</h3><p>Results depend on upstream source availability, metadata quality and the last successful harvest. New or updated material may not appear immediately. The original publication remains the authoritative source.</p><a href="https://github.com/indrastra/indrastra-mcp/tree/feature/google-oauth-production/docs">Technical documentation ↗</a></div>
+      <div class="surface"><h3>Important limitations</h3><p>Results depend on upstream source availability, metadata quality and the last successful harvest. New or updated material may not appear immediately. The original publication remains the authoritative source.</p><a href="https://github.com/indrastra/indrastra-mcp/tree/main/docs">Technical documentation ↗</a></div>
     </div>
   </section>
 
