@@ -44,7 +44,7 @@ jobs:
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
           import { readdir } from "node:fs/promises";
-          const expected = (await readdir("migrations")).filter(name => /^\\d+.*\\.sql$/.test(name)).sort();
+          const expected = (await readdir("migrations")).filter(name => /^\d+.*\.sql$/.test(name)).sort();
           assert.ok(expected.length > 0, "No migration files found in the checked-out release.");
           const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/d1/database/${process.env.PRODUCTION_D1_DATABASE_ID}/query`;
           const response = await fetch(url, {
@@ -66,6 +66,7 @@ jobs:
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env production --dry-run
       - name: Deploy production Worker and custom domain
+        id: deploy
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
