@@ -36,8 +36,8 @@ describe("public landing page", () => {
     expect(html).toContain("get_latest_articles");
     expect(html).toContain("get_harvest_status");
     expect(html).toContain("server_status");
-    expect(html).toContain("OAuth 2.1 interoperability is a planned enhancement");
-    expect(html).toContain("oauth-interoperability.md");
+    expect(html).toContain("OAuth 2.1 interoperability is not currently available.");
+    expect(html).not.toContain("oauth-interoperability.md");
     expect(html).toContain("#0052D0");
     expect(html).toContain("#EFEFEF");
     expect(html).toContain("indrastra-mcp-transparent.png");
@@ -56,6 +56,15 @@ describe("public landing page", () => {
     expect(html).toContain("https://mcp.indrastra.com/mcp");
     expect(html).not.toContain("https://indrastra-mcp-staging.indrastra1.workers.dev/mcp");
     expect(html.match(/https:\/\/mcp\.indrastra\.com\/mcp/g)).toHaveLength(3);
+  });
+
+  it("keeps staging and feature-branch references out of the production landing page", () => {
+    const html = buildLandingPage("production", sources);
+    expect(html.toLowerCase()).not.toContain("staging");
+    expect(html).not.toContain("feature/google-oauth-production");
+    expect(html).not.toContain("oauth-interoperability.md");
+    expect(html).toContain("Authentication is provided through IndraStra API bearer tokens.");
+    expect(html).toContain("https://github.com/indrastra/indrastra-mcp/tree/main/docs");
   });
 
   it("explains when email-dependent registration is not configured", () => {
