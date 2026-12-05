@@ -4,10 +4,19 @@
   "title": "IndraStra MCP",
   "description": "Search and retrieve IndraStra publications through a source-traceable MCP service.",
   "version": "0.1.0",
+  "websiteUrl": "https://mcp.indrastra.com/",
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://mcp.indrastra.com/mcp"
+      "url": "https://mcp.indrastra.com/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "IndraStra MCP API token, entered as Bearer <token>.",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
     }
   ]
 }
