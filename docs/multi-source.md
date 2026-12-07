@@ -80,7 +80,7 @@ Eight failed Wiki attempts remain in the staging run history, followed by a succ
 
 Migration 0003 preserves article row IDs and existing harvested records, maps legacy Atom/OAI values to stable source IDs, adds content type, recreates the external-content FTS5 table against the rebuilt articles table, restores maintenance triggers, and rebuilds the search index.
 
-Migration 0003 has been applied and verified in staging only. It has not been applied to production. Production Worker, D1 database, source enablement, and schedule remain unchanged.
+Migration 0003 was initially applied and verified in staging, then included in the production migration history. Production D1 currently records migrations `0001` through `0010` as applied. Production Worker, D1 database, custom domain, and scheduler are deployed. The production source registry has Blogger Atom and OAI-PMH enabled and Wiki@IndraStra registered but disabled. The staging-only Wiki acceptance results below do not imply that Wiki ingestion is enabled in production.
 
 ## Implementation milestones
 
