@@ -108,5 +108,5 @@ Migration 0003 was initially applied and verified in staging, then included in t
 - [x] Test MCP discovery and tool invocation with the independent MCP Inspector CLI over Streamable HTTP.\n- [ ] Complete end-user client acceptance with ChatGPT, Claude Desktop, or another configured MCP client.
 - [ ] Add production observability and rate limiting.
 - [ ] Design and implement the separate registration, authentication, and API-token management portal.
-- [ ] Complete production migration/deployment only after staging soak and acceptance gates.
+- [x] Production migration and deployment completed before all staging soak and acceptance gates were closed. This records the actual rollout sequence; it does not mark the remaining acceptance work below as complete.
 
