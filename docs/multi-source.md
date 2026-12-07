@@ -4,15 +4,24 @@
 
 Replace hard-coded ingestion endpoints with a registry-driven source model. Every registered feed has a stable source ID, source type, endpoint, enablement flag, priority, harvest interval, content type, and metadata configuration. Harvest history and checkpoints are tracked per source ID.
 
-## Current staging registry
+## Current production registry — verified 7 December 2026
 
-| Source ID | Name | Type | Endpoint | Staging status | Content type | Interval |
+| Source ID | Name | Type | Endpoint | Production status | Content type | Interval |
 |---|---|---|---|---|---|---|
-| `indrastra-blog` | IndraStra Global | Atom | `https://www.indrastra.com/feeds/posts/default?alt=atom` | Enabled | Article | 6 hours |
+| `indrastra-blog` | IndraStra Global | Blogger Atom | `https://www.indrastra.com/feeds/posts/default?alt=atom` | Enabled | Article | 6 hours |
 | `indrastra-oai` | IndraStra OAI-PMH | OAI-PMH | `https://oai.indrastra.com/` | Enabled | Article | 6 hours |
-| `wiki-indrastra` | Wiki@IndraStra | MediaWiki RecentChanges Atom | `https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=10&urlversion=1` | Enabled; 10 pages imported with revision content | Wiki page | 6 hours |
+| `wiki-indrastra` | Wiki@IndraStra | MediaWiki RecentChanges Atom | `https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=10&urlversion=1` | Registered; disabled | Wiki page | 6 hours |
 
-The registry is authoritative in staging. Production has not been migrated, and no production source has been enabled.
+The production registry is authoritative for production ingestion. The Blogger Atom and OAI-PMH sources are enabled; Wiki@IndraStra remains registered but disabled in production. The same source registry model is used in staging, where Wiki ingestion has been enabled for acceptance testing.
+
+### Production migration and deployment state — verified 7 December 2026
+
+- Production D1 migrations `0001_initial.sql` through `0010_blogger_scan_watermark.sql` are applied.
+- The production Worker and D1 database are deployed separately from staging.
+- The production MCP endpoint is live at `https://mcp.indrastra.com/mcp` over Streamable HTTP.
+- The production custom domain and Worker route are configured.
+- The production Worker Cron schedule runs every three hours (`0 */3 * * *`); each source is harvested only when its configured six-hour interval is due.
+- Production source enablement is unchanged by this documentation update. Wiki ingestion remains disabled in production.
 
 ## Architecture
 
