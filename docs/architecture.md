@@ -102,7 +102,19 @@ Every returned publication should include its canonical URL and available biblio
 
 ## Deployment model
 
-Use local development and a staging Worker before production. Production endpoint target: `https://mcp.indrastra.com/mcp`. The custom domain is a target only; deployment and DNS configuration remain pending.
+Use local development and a staging Worker before production releases. Staging and production use separate Cloudflare Workers and D1 databases. Production releases are controlled separately from staging deployments.
+
+### Production deployment status — 7 December 2026
+
+- Production MCP endpoint: `https://mcp.indrastra.com/mcp` (live; Streamable HTTP).
+- Production website and service-status page: `https://mcp.indrastra.com/` and `https://mcp.indrastra.com/service-status`.
+- The `mcp.indrastra.com` custom domain and Worker route are configured for the production service.
+- Production Cloudflare Worker and D1 database are deployed. Production D1 has migrations `0001` through `0010` applied, including the multi-source registry and account/ingestion support migrations.
+- Production registry has three registered sources: `indrastra-blog` and `indrastra-oai` are enabled; `wiki-indrastra` is registered but disabled. The enabled sources have six-hour source-level harvest intervals.
+- The production Worker scheduler runs every three hours; source-level intervals determine when each enabled source is due.
+- The production retrieval interface requires bearer-token authentication and is read-only.
+
+The above describes the current production configuration. The earlier proposed-infrastructure and initial-source sections in this document describe the original design baseline, not the current deployment state.
 
 ## Relationship to other IndraStra services
 

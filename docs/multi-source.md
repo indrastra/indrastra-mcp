@@ -4,15 +4,24 @@
 
 Replace hard-coded ingestion endpoints with a registry-driven source model. Every registered feed has a stable source ID, source type, endpoint, enablement flag, priority, harvest interval, content type, and metadata configuration. Harvest history and checkpoints are tracked per source ID.
 
-## Current staging registry
+## Current production registry — verified 7 December 2026
 
-| Source ID | Name | Type | Endpoint | Staging status | Content type | Interval |
+| Source ID | Name | Type | Endpoint | Production status | Content type | Interval |
 |---|---|---|---|---|---|---|
-| `indrastra-blog` | IndraStra Global | Atom | `https://www.indrastra.com/feeds/posts/default?alt=atom` | Enabled | Article | 6 hours |
+| `indrastra-blog` | IndraStra Global | Blogger Atom | `https://www.indrastra.com/feeds/posts/default?alt=atom` | Enabled | Article | 6 hours |
 | `indrastra-oai` | IndraStra OAI-PMH | OAI-PMH | `https://oai.indrastra.com/` | Enabled | Article | 6 hours |
-| `wiki-indrastra` | Wiki@IndraStra | MediaWiki RecentChanges Atom | `https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=10&urlversion=1` | Enabled; 10 pages imported with revision content | Wiki page | 6 hours |
+| `wiki-indrastra` | Wiki@IndraStra | MediaWiki RecentChanges Atom | `https://wiki.indrastra.com/api.php?action=feedrecentchanges&days=7&feedformat=atom&hidebots=1&limit=10&urlversion=1` | Registered; disabled | Wiki page | 6 hours |
 
-The registry is authoritative in staging. Production has not been migrated, and no production source has been enabled.
+The production registry is authoritative for production ingestion. The Blogger Atom and OAI-PMH sources are enabled; Wiki@IndraStra remains registered but disabled in production. The same source registry model is used in staging, where Wiki ingestion has been enabled for acceptance testing.
+
+### Production migration and deployment state — verified 7 December 2026
+
+- Production D1 migrations `0001_initial.sql` through `0010_blogger_scan_watermark.sql` are applied.
+- The production Worker and D1 database are deployed separately from staging.
+- The production MCP endpoint is live at `https://mcp.indrastra.com/mcp` over Streamable HTTP.
+- The production custom domain and Worker route are configured.
+- The production Worker Cron schedule runs every three hours (`0 */3 * * *`); each source is harvested only when its configured six-hour interval is due.
+- Production source enablement is unchanged by this documentation update. Wiki ingestion remains disabled in production.
 
 ## Architecture
 
@@ -71,7 +80,7 @@ Eight failed Wiki attempts remain in the staging run history, followed by a succ
 
 Migration 0003 preserves article row IDs and existing harvested records, maps legacy Atom/OAI values to stable source IDs, adds content type, recreates the external-content FTS5 table against the rebuilt articles table, restores maintenance triggers, and rebuilds the search index.
 
-Migration 0003 has been applied and verified in staging only. It has not been applied to production. Production Worker, D1 database, source enablement, and schedule remain unchanged.
+Migration 0003 was initially applied and verified in staging, then included in the production migration history. Production D1 currently records migrations `0001` through `0010` as applied. Production Worker, D1 database, custom domain, and scheduler are deployed. The production source registry has Blogger Atom and OAI-PMH enabled and Wiki@IndraStra registered but disabled. The staging-only Wiki acceptance results below do not imply that Wiki ingestion is enabled in production.
 
 ## Implementation milestones
 
@@ -99,5 +108,5 @@ Migration 0003 has been applied and verified in staging only. It has not been ap
 - [x] Test MCP discovery and tool invocation with the independent MCP Inspector CLI over Streamable HTTP.\n- [ ] Complete end-user client acceptance with ChatGPT, Claude Desktop, or another configured MCP client.
 - [ ] Add production observability and rate limiting.
 - [ ] Design and implement the separate registration, authentication, and API-token management portal.
-- [ ] Complete production migration/deployment only after staging soak and acceptance gates.
+- [x] Production migration and deployment completed before all staging soak and acceptance gates were closed. This records the actual rollout sequence; it does not mark the remaining acceptance work below as complete.
 
