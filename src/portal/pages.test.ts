@@ -15,12 +15,15 @@ describe("Google OAuth portal pages", () => {
     expect(html).toContain("Continue with Google");
     expect(html).toContain("Terms of Service");
     expect(html).toContain("Privacy Policy");
+    expect(html).toContain("indrastra-mcp-transparent.png");
+    expect(html).toContain("href=\"/privacy\"");
   });
 
   it("renders Google sign-in without depending on email-provider secrets", () => {
     const html = loginPage(testEnv());
     expect(html).toContain('href="/auth/google/start?intent=login"');
     expect(html).toContain("Continue with Google");
+    expect(html).toContain("indrastra-mcp-transparent.png");
     expect(html).not.toContain("ZeptoMail");
     expect(html).not.toContain("cPaaS");
   });
