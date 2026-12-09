@@ -169,7 +169,7 @@ jobs:
           PAGE="$(curl --fail-with-body --silent --show-error https://mcp.indrastra.com/)"
           echo "$PAGE" | grep -q "#0052D0"
           echo "$PAGE" | grep -q "#EFEFEF"
-          echo "$PAGE" | grep -q "indrastra-mcp-transparent.png"
+          echo "$PAGE" | grep -q "/brand/logo.png"
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
           const response = await fetch(process.env.MCP_URL, {
