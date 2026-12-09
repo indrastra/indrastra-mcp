@@ -1,3 +1,5 @@
+import { brandLogoHtml, brandLogoCss } from "./brand";
+
 export function buildPrivacyPage(): string {
   return `<!doctype html>
 <html lang="en">
@@ -12,7 +14,7 @@ export function buildPrivacyPage(): string {
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shell{width:min(900px,calc(100% - 40px));margin:0 auto}
 header{height:72px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
-.brand{font-weight:800;letter-spacing:-.03em;color:var(--ink)}.brand span{color:var(--blue)}
+${brandLogoCss}
 header nav{display:flex;gap:20px;font-size:13px;font-weight:650}
 main{padding:48px 0 70px}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--blue);font-weight:800}
 h1{font-size:clamp(2.2rem,5vw,3.3rem);letter-spacing:-.06em;line-height:1.1;margin:12px 0}
@@ -27,7 +29,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 34px;color:var(--muted);f
 </head>
 <body>
 <div class="shell">
-<header><a class="brand" href="/">IndraStra<span>®</span> MCP</a><nav><a href="/">Home</a><a href="/service-status">Service status</a></nav></header>
+<header>${brandLogoHtml()}<nav><a href="/">Home</a><a href="/service-status">Service status</a></nav></header>
 <main>
 <div class="eyebrow">Legal · Data protection</div>
 <h1>Privacy Policy</h1>
