@@ -54,7 +54,7 @@ function htmlResponse(body: string, status = 200, extraHeaders: HeadersInit = {}
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "origin",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src https://raw.githubusercontent.com; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'",
       ...extraHeaders,
     },
   });
