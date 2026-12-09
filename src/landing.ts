@@ -8,6 +8,8 @@ export type LandingSource = {
   last_success_at: string | null;
 };
 
+import { brandLogoHtml } from "./brand";
+
 function escapeHtml(value: unknown): string {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -54,7 +56,6 @@ export function buildLandingPage(stage: string, sources: LandingSource[], emailR
   const accessCopy = emailReady
     ? "Create an IndraStra MCP account, sign in, and manage API tokens from your dashboard. MCP requests require a valid bearer token."
     : "Account registration and sign-in are temporarily unavailable while transactional email configuration is completed.";
-  const logoUrl = "https://raw.githubusercontent.com/indrastra/indrastra-mcp/main/public/indrastra-mcp-transparent.png";
   const tools = [
     ["server_status", "Service and source registry", "Check service availability, index readiness and configured publication sources."],
     ["search_indrastra", "Publication discovery", "Search the indexed catalogue by keywords, abstracts, content and categories."],
@@ -91,7 +92,7 @@ export function buildLandingPage(stage: string, sources: LandingSource[], emailR
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shell{width:min(1160px,calc(100% - 48px));margin:0 auto}
 .topbar{height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid rgba(16,24,40,.09)}
-.brand{display:flex;align-items:center;gap:12px;color:var(--ink);font-weight:750;letter-spacing:-.03em}.brand img{width:178px;height:auto;display:block}.brand span{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.08em;text-transform:uppercase;border-left:1px solid var(--line);padding-left:13px}
+.brand{display:flex;align-items:center;gap:12px;color:var(--ink);font-weight:750;letter-spacing:-.03em}.brand img{width:178px;height:auto;display:block}.brand-tagline{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.08em;text-transform:uppercase;border-left:1px solid var(--line);padding-left:13px}
 .nav{display:flex;align-items:center;gap:24px}.nav a{font-size:13px;color:#475467;font-weight:600}.nav .nav-cta{background:var(--blue);color:white;border-radius:9px;padding:10px 15px}
 .hero{position:relative;overflow:hidden;background:var(--navy);color:white;border-radius:22px;margin:34px auto 24px;padding:66px 64px 58px;box-shadow:var(--shadow)}
 .hero:before,.hero:after{content:"";position:absolute;border:1px solid rgba(113,169,255,.17);border-radius:50%;pointer-events:none}.hero:before{width:510px;height:510px;right:-95px;top:-245px}.hero:after{width:360px;height:360px;right:-20px;top:-170px}
@@ -111,13 +112,13 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shel
 .footer{border-top:1px solid #d4dbe5;padding:26px 0 38px;display:flex;justify-content:space-between;gap:24px;color:#667085;font-size:11px}.footer-links{display:flex;gap:17px;flex-wrap:wrap}.footer a{color:#475467}
 .copy{border:0;background:rgba(255,255,255,.12);color:white;border-radius:7px;padding:7px 10px;font:700 10px system-ui;cursor:pointer}.copy:hover{background:rgba(255,255,255,.2)}
 @media(max-width:900px){.hero{padding:48px 36px}.hero-grid{grid-template-columns:1fr;gap:28px}.hero-panel{max-width:520px}.feature-grid{grid-template-columns:repeat(2,1fr)}.tool-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:620px){.shell{width:min(100% - 28px,1160px)}.topbar{height:64px}.brand img{width:145px}.brand span{display:none}.nav{gap:12px}.nav a:not(.nav-cta){display:none}.hero{margin-top:18px;padding:35px 22px 26px;border-radius:16px}.hero h1{font-size:2.6rem}.hero-copy{font-size:14px}.hero-panel{padding:16px}.metrics{margin-bottom:52px}.metric{padding:14px 12px}.metric strong{font-size:17px}.metric span{font-size:10px}.section{margin-bottom:52px}.section-head{display:block}.feature-grid,.tool-grid,.split,.steps{grid-template-columns:1fr}.feature{min-height:auto}.surface{padding:18px}.source-list{grid-template-columns:1fr}.access{grid-template-columns:1fr;padding:22px}.footer{display:block}.footer-links{margin-top:12px}}
+@media(max-width:620px){.shell{width:min(100% - 28px,1160px)}.topbar{height:64px}.brand img{width:145px}.brand-tagline{display:none}.nav{gap:12px}.nav a:not(.nav-cta){display:none}.hero{margin-top:18px;padding:35px 22px 26px;border-radius:16px}.hero h1{font-size:2.6rem}.hero-copy{font-size:14px}.hero-panel{padding:16px}.metrics{margin-bottom:52px}.metric{padding:14px 12px}.metric strong{font-size:17px}.metric span{font-size:10px}.section{margin-bottom:52px}.section-head{display:block}.feature-grid,.tool-grid,.split,.steps{grid-template-columns:1fr}.feature{min-height:auto}.surface{padding:18px}.source-list{grid-template-columns:1fr}.access{grid-template-columns:1fr;padding:22px}.footer{display:block}.footer-links{margin-top:12px}}
 </style>
 </head>
 <body>
 <div class="shell">
   <nav class="topbar" aria-label="Main navigation">
-    <a class="brand" href="/" aria-label="IndraStra MCP home"><img src="${logoUrl}" alt="IndraStra MCP"><span>Knowledge access layer</span></a>
+    ${brandLogoHtml()}<span class="brand-tagline">Knowledge access layer</span>
     <div class="nav"><a href="#capabilities">Capabilities</a><a href="#tools">MCP tools</a><a href="#sources">Sources</a><a href="/service-status">Service status</a><a class="nav-cta" href="/register">Get access</a></div>
   </nav>
 
