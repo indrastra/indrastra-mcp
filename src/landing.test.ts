@@ -40,7 +40,7 @@ describe("public landing page", () => {
     expect(html).not.toContain("oauth-interoperability.md");
     expect(html).toContain("#0052D0");
     expect(html).toContain("#EFEFEF");
-    expect(html).toContain("indrastra-mcp-transparent.png");
+    expect(html).toContain("/brand/logo.png");
     expect(html).toContain("brand-tagline");
     expect(html).toContain('href="/register"');
     expect(html).toContain('href="/login"');
