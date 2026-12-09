@@ -60,14 +60,14 @@ jobs:
           console.log(`Production D1 migration history verified read-only (${applied.length} migrations).`);
           NODE
       - name: Validate production Worker bundle (dry run)
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           command: deploy --env production --dry-run
       - name: Deploy production Worker and custom domain
         id: deploy
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
@@ -84,7 +84,7 @@ jobs:
           echo "Production landing page advertises the production MCP endpoint."
       - name: Roll back Worker if post-deployment verification fails
         if: failure() && steps.deploy.outcome == 'success'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
