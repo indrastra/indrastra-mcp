@@ -37,7 +37,7 @@ jobs:
           npx vitest run
           python3 tests/migration_validation.py
       - name: Validate production deployment bundle
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
@@ -115,7 +115,7 @@ jobs:
           console.log(`Verified existing populated production D1 without modifying data: ${counts[0].articles} articles, ${counts[0].runs} harvest runs, ${counts[0].state} state rows; migrations 0001–0010 are recorded.`);
           NODE
       - name: Apply additive and registry production migrations
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
@@ -141,7 +141,7 @@ jobs:
           if (!response.ok || payload.success !== true) throw new Error("Could not initialize production harvest control.");
           NODE
       - name: Deploy production Worker and custom domain
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
