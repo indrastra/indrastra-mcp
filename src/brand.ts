@@ -1,4 +1,4 @@
-export const INDRASTRA_MCP_LOGO_URL = "https://raw.githubusercontent.com/indrastra/indrastra-mcp/main/public/indrastra-mcp-transparent.png";
+export const INDRASTRA_MCP_LOGO_URL = "/brand/logo.png";
 
 export function brandLogoHtml(): string {
   return '<a class="brand" href="/" aria-label="IndraStra MCP home"><img src="' + INDRASTRA_MCP_LOGO_URL + '" alt="IndraStra MCP"></a>';
