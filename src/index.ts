@@ -9,6 +9,7 @@ import { cleanupPortalData, handlePortalRequest } from "./portal/routes";
 import { quotaAlertEmail, sendPortalEmail } from "./portal/email";
 import { buildStatusPage, type StatusRun, type StatusSource } from "./status";
 import { buildPrivacyPage } from "./privacy";
+import { BRAND_LOGO_BASE64 } from "./brand-logo";
 
 function createServer(env: Env): McpServer {
   const server = new McpServer({
@@ -65,6 +66,18 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
+    if (url.pathname === "/brand/logo.png" && request.method === "GET") {
+      const binary = Uint8Array.from(atob(BRAND_LOGO_BASE64), (character) => character.charCodeAt(0));
+      return new Response(binary, {
+        headers: {
+          "Content-Type": "image/png",
+          "Cache-Control": "public, max-age=86400, immutable",
+          "X-Content-Type-Options": "nosniff",
+          "Cross-Origin-Resource-Policy": "same-origin",
+        },
+      });
+    }
+
     const portalResponse = await handlePortalRequest(request, env);
     if (portalResponse) return portalResponse;
 
@@ -75,7 +88,7 @@ export default {
           "Cache-Control": "public, max-age=300",
           "X-Content-Type-Options": "nosniff",
           "Referrer-Policy": "strict-origin-when-cross-origin",
-          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'",
         },
       });
     }
@@ -124,7 +137,7 @@ export default {
           "Cache-Control": "public, max-age=60",
           "X-Content-Type-Options": "nosniff",
           "Referrer-Policy": "no-referrer",
-          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'",
         },
       });
     }
@@ -148,7 +161,7 @@ export default {
           "Cache-Control": "public, max-age=300",
           "X-Content-Type-Options": "nosniff",
           "Referrer-Policy": "strict-origin-when-cross-origin",
-          "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; base-uri 'none'; frame-ancestors 'none'",
+          "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'",
         },
       });
     }

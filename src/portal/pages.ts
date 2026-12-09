@@ -1,6 +1,7 @@
 import type { Env } from "../utils/env";
 import type { PortalAccount } from "./auth";
 import { escapeHtml } from "./security";
+import { brandLogoHtml, brandLogoCss } from "../brand";
 
 type PortalToken = {
   id: string;
@@ -27,20 +28,20 @@ function shell(title: string, body: string, env: Env): string {
 <style>
 :root{color-scheme:light;--ink:#172033;--muted:#5d687a;--blue:#0052D0;--line:#d7dfe9;--bg:#EFEFEF;--card:#fff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
-main{max-width:760px;margin:36px auto;padding:0 18px}.brand{font-weight:750;color:var(--blue);font-size:1.05rem;text-decoration:none}
-header{margin-bottom:20px}header nav{float:right;display:flex;gap:14px}a{color:var(--blue)}h1{font-size:1.8rem;line-height:1.2;margin:22px 0 8px}.muted{color:var(--muted)}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;margin:18px 0}
+main{max-width:760px;margin:36px auto;padding:0 18px}${brandLogoCss}
+header{margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:18px}header nav{display:flex;gap:14px}a{color:var(--blue)}h1{font-size:1.8rem;line-height:1.2;margin:22px 0 8px}.muted{color:var(--muted)}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;margin:18px 0}
 label{display:block;font-weight:600;margin:14px 0 6px}input,textarea,select{width:100%;padding:11px 12px;border:1px solid #b8c5d6;border-radius:7px;font:inherit;background:#fff;color:var(--ink)}input[type=checkbox]{width:auto;margin-right:8px}
 button,.button{display:inline-block;border:0;border-radius:8px;background:var(--blue);color:#fff;padding:11px 17px;font:inherit;font-weight:650;text-decoration:none;cursor:pointer;margin-top:16px}
 button.secondary{background:#e2e9f2;color:#20344f}.message{padding:12px 14px;border-radius:8px;background:#edf3fc;border:1px solid #cbdaf1;margin:12px 0}.error{background:#fff1f0;border-color:#e8b5b0}
 table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}code{overflow-wrap:anywhere;background:#edf2f7;padding:3px 5px;border-radius:4px}.token{width:100%;min-height:90px;font-family:ui-monospace,monospace}
 footer{border-top:1px solid var(--line);margin-top:30px;padding:16px 0;color:var(--muted);font-size:.9rem}
-@media(max-width:600px){main{margin:22px auto}.card{padding:18px}header nav{float:none;margin-top:10px}}
+@media(max-width:600px){main{margin:22px auto}.card{padding:18px}header{align-items:flex-start;flex-direction:column}header nav{margin-top:0}}
 </style>
 </head>
 <body><main>
-<header><a class="brand" href="/">IndraStra MCP</a><nav><a href="/register">Register</a><a href="/login">Sign in</a></nav></header>
+<header>${brandLogoHtml()}<nav><a href="/register">Register</a><a href="/login">Sign in</a></nav></header>
 ${body}
-<footer>IndraStra MCP · ${stage} · <a href="https://www.indrastra.com/">IndraStra Global</a></footer>
+<footer>IndraStra MCP · ${stage} · <a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · <a href="https://www.indrastra.com/">IndraStra Global</a></footer>
 </main></body></html>`;
 }
 
