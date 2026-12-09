@@ -15,7 +15,7 @@ describe("Google OAuth portal pages", () => {
     expect(html).toContain("Continue with Google");
     expect(html).toContain("Terms of Service");
     expect(html).toContain("Privacy Policy");
-    expect(html).toContain("indrastra-mcp-transparent.png");
+    expect(html).toContain("/brand/logo.png");
     expect(html).toContain("href=\"/privacy\"");
   });
 
@@ -23,7 +23,7 @@ describe("Google OAuth portal pages", () => {
     const html = loginPage(testEnv());
     expect(html).toContain('href="/auth/google/start?intent=login"');
     expect(html).toContain("Continue with Google");
-    expect(html).toContain("indrastra-mcp-transparent.png");
+    expect(html).toContain("/brand/logo.png");
     expect(html).not.toContain("ZeptoMail");
     expect(html).not.toContain("cPaaS");
   });
