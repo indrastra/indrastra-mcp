@@ -215,7 +215,7 @@ jobs:
           PAGE="$(curl --fail-with-body --silent --show-error "https://indrastra-mcp-staging.indrastra1.workers.dev/?smoke=${GITHUB_RUN_ID}")"
           echo "${PAGE}" | grep -q "#0052D0"
           echo "${PAGE}" | grep -q "#EFEFEF"
-          echo "${PAGE}" | grep -q "indrastra-mcp-transparent.png"
+          echo "${PAGE}" | grep -q "/brand/logo.png"
       - name: Verify MCP protocol and all five tools
         env:
           MCP_URL: https://indrastra-mcp-staging.indrastra1.workers.dev/mcp
