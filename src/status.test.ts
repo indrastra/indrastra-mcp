@@ -21,7 +21,7 @@ describe("public operational status page", () => {
       records_updated: 0,
     }]);
     expect(html).toContain("Stage: staging");
-    expect(html).toContain("indrastra-mcp-transparent.png");
+    expect(html).toContain("/brand/logo.png");
     expect(html).toContain("Privacy policy");
     expect(html).toContain("3,260");
     expect(html).toContain("Counts match");
