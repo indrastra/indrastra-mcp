@@ -8,6 +8,7 @@ import { authenticateApiToken, recordApiTokenUsage } from "./portal/auth";
 import { cleanupPortalData, handlePortalRequest } from "./portal/routes";
 import { quotaAlertEmail, sendPortalEmail } from "./portal/email";
 import { buildStatusPage, type StatusRun, type StatusSource } from "./status";
+import { buildPrivacyPage } from "./privacy";
 
 function createServer(env: Env): McpServer {
   const server = new McpServer({
@@ -66,6 +67,18 @@ export default {
 
     const portalResponse = await handlePortalRequest(request, env);
     if (portalResponse) return portalResponse;
+
+    if (url.pathname === "/privacy" && request.method === "GET") {
+      return new Response(buildPrivacyPage(), {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=300",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "strict-origin-when-cross-origin",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+        },
+      });
+    }
 
     if (url.pathname === "/health" && request.method === "GET") {
       return Response.json({
