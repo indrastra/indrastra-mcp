@@ -1,5 +1,7 @@
 # IndraStra MCP
 
+[![IndraStra MCP MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/indrastra/indrastra-mcp/badges/card.svg)](https://glama.ai/mcp/servers/indrastra/indrastra-mcp)
+
 **Connecting IndraStra Knowledge to AI**
 
 IndraStra MCP is a production Model Context Protocol (MCP) server that gives AI assistants, research agents and compatible applications structured discovery and read-only retrieval access to IndraStra publications and knowledge resources.
