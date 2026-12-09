@@ -1,4 +1,5 @@
 import { escapeHtml } from "./portal/security";
+import { brandLogoHtml, brandLogoCss } from "./brand";
 
 export type StatusSource = {
   source_id: string;
@@ -50,7 +51,7 @@ export function buildStatusPage(
 <style>
 :root{color-scheme:light;--ink:#172033;--muted:#5d687a;--blue:#0052D0;--line:#d7dfe9;--bg:#EFEFEF;--card:#fff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
-main{max-width:1080px;margin:36px auto;padding:0 18px}a{color:var(--blue)}.brand{font-weight:750;color:var(--blue);text-decoration:none}h1{font-size:2rem;margin:22px 0 8px}.muted{color:var(--muted)}
+main{max-width:1080px;margin:28px auto 36px;padding:0 18px}a{color:var(--blue)}${brandLogoCss}.site-header{max-width:1080px;margin:0 auto;padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:20px}.site-nav{display:flex;gap:20px;font-size:13px;font-weight:650}.site-nav a{text-decoration:none}.site-nav a:hover{text-decoration:underline}h1{font-size:2rem;margin:22px 0 8px}.muted{color:var(--muted)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}.card,section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:16px 0}.value{font-size:1.7rem;font-weight:750}.label{color:var(--muted);font-size:.9rem}
 .table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f2f6fb}
 footer{border-top:1px solid var(--line);margin-top:28px;padding:16px 0;color:var(--muted)}
@@ -64,6 +65,6 @@ footer{border-top:1px solid var(--line);margin-top:28px;padding:16px 0;color:var
 </div>
 <section><h2>Ingestion sources</h2><div class="table-wrap"><table><thead><tr><th>Source</th><th>Adapter</th><th>Status</th><th>Refresh interval</th><th>Last successful harvest</th><th>Latest run</th></tr></thead><tbody>${sourceRows || "<tr><td colspan='6'>No source data available.</td></tr>"}</tbody></table></div></section>
 <section><h2>Recent harvest runs</h2><div class="table-wrap"><table><thead><tr><th>Source ID</th><th>Status</th><th>Started</th><th>Seen</th><th>Added</th><th>Updated</th></tr></thead><tbody>${runRows || "<tr><td colspan='6'>No harvest runs recorded.</td></tr>"}</tbody></table></div></section>
-<footer>IndraStra MCP · <a href="/health">Health endpoint</a> · <a href="https://github.com/indrastra/indrastra-mcp">GitHub repository</a></footer>
+<footer>IndraStra MCP · <a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · <a href="/health">Health endpoint</a> · <a href="https://github.com/indrastra/indrastra-mcp">GitHub repository</a></footer>
 </main></body></html>`;
 }
