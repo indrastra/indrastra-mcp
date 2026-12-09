@@ -92,7 +92,7 @@ export function buildLandingPage(stage: string, sources: LandingSource[], emailR
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shell{width:min(1160px,calc(100% - 48px));margin:0 auto}
 .topbar{height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid rgba(16,24,40,.09)}
-.brand{display:flex;align-items:center;gap:12px;color:var(--ink);font-weight:750;letter-spacing:-.03em}.brand img{width:178px;height:auto;display:block}.brand-tagline{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.08em;text-transform:uppercase;border-left:1px solid var(--line);padding-left:13px}
+.brand-lockup{display:flex;align-items:center;gap:12px;min-width:0}.brand{display:inline-flex;align-items:center;color:var(--ink);text-decoration:none}.brand img{width:178px;height:auto;display:block}.brand-tagline{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.08em;text-transform:uppercase;border-left:1px solid var(--line);padding-left:13px}
 .nav{display:flex;align-items:center;gap:24px}.nav a{font-size:13px;color:#475467;font-weight:600}.nav .nav-cta{background:var(--blue);color:white;border-radius:9px;padding:10px 15px}
 .hero{position:relative;overflow:hidden;background:var(--navy);color:white;border-radius:22px;margin:34px auto 24px;padding:66px 64px 58px;box-shadow:var(--shadow)}
 .hero:before,.hero:after{content:"";position:absolute;border:1px solid rgba(113,169,255,.17);border-radius:50%;pointer-events:none}.hero:before{width:510px;height:510px;right:-95px;top:-245px}.hero:after{width:360px;height:360px;right:-20px;top:-170px}
@@ -118,7 +118,7 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shel
 <body>
 <div class="shell">
   <nav class="topbar" aria-label="Main navigation">
-    ${brandLogoHtml()}<span class="brand-tagline">Knowledge access layer</span>
+    <div class="brand-lockup">${brandLogoHtml()}<span class="brand-tagline">Knowledge access layer</span></div>
     <div class="nav"><a href="#capabilities">Capabilities</a><a href="#tools">MCP tools</a><a href="#sources">Sources</a><a href="/service-status">Service status</a><a class="nav-cta" href="/register">Get access</a></div>
   </nav>
 
