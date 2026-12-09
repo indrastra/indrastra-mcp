@@ -44,6 +44,8 @@ export function registerTools(server: McpServer, env: Env): void {
   server.registerTool(
     "server_status",
     {
+      title: "Service status",
+      annotations: { readOnlyHint: true, destructiveHint: false },
       description: "Return basic service status and configured publication sources. Does not expose credentials or infrastructure identifiers.",
       inputSchema: z.object({}),
     },
@@ -87,6 +89,8 @@ export function registerTools(server: McpServer, env: Env): void {
   server.registerTool(
     "search_indrastra",
     {
+      title: "Search IndraStra publications",
+      annotations: { readOnlyHint: true, destructiveHint: false },
       description: "Search the indexed IndraStra publication catalogue by title, abstract, content, or category. Returns source URLs and available metadata.",
       inputSchema: z.object({
         query: z.string().trim().min(2).max(200).describe("Keywords or a research question to search in IndraStra publications."),
@@ -140,6 +144,8 @@ export function registerTools(server: McpServer, env: Env): void {
   server.registerTool(
     "get_article",
     {
+      title: "Retrieve an article",
+      annotations: { readOnlyHint: true, destructiveHint: false },
       description: "Retrieve one IndraStra publication by its canonical URL or internal record identifier.",
       inputSchema: z.object({
         url: z.string().url().optional(),
@@ -174,6 +180,8 @@ export function registerTools(server: McpServer, env: Env): void {
   server.registerTool(
     "get_latest_articles",
     {
+      title: "Get latest articles",
+      annotations: { readOnlyHint: true, destructiveHint: false },
       description: "List the latest indexed IndraStra publications with canonical URLs and available metadata.",
       inputSchema: z.object({
         limit: z.number().int().min(1).max(20).default(10),
@@ -207,6 +215,8 @@ export function registerTools(server: McpServer, env: Env): void {
   server.registerTool(
     "get_harvest_status",
     {
+      title: "Harvest status",
+      annotations: { readOnlyHint: true, destructiveHint: false },
       description: "Inspect recent harvesting runs, per-source checkpoints, and synchronization status for all registered ingestion sources.",
       inputSchema: z.object({
         limit: z.number().int().min(1).max(20).default(5),
