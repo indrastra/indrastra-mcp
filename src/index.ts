@@ -75,7 +75,7 @@ export default {
           "Cache-Control": "public, max-age=300",
           "X-Content-Type-Options": "nosniff",
           "Referrer-Policy": "strict-origin-when-cross-origin",
-          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src https://raw.githubusercontent.com; base-uri 'none'; frame-ancestors 'none'",
         },
       });
     }
