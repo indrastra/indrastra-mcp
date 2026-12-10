@@ -9,6 +9,7 @@ import { cleanupPortalData, handlePortalRequest } from "./portal/routes";
 import { quotaAlertEmail, sendPortalEmail } from "./portal/email";
 import { buildStatusPage, type StatusRun, type StatusSource } from "./status";
 import { buildPrivacyPage } from "./privacy";
+import { buildTrustPage } from "./trust";
 import { BRAND_LOGO_BASE64 } from "./brand-logo";
 
 function createServer(env: Env): McpServer {
@@ -80,6 +81,18 @@ export default {
 
     const portalResponse = await handlePortalRequest(request, env);
     if (portalResponse) return portalResponse;
+
+    if (url.pathname === "/trust" && request.method === "GET") {
+      return new Response(buildTrustPage(), {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=300",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "strict-origin-when-cross-origin",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+        },
+      });
+    }
 
     if (url.pathname === "/privacy" && request.method === "GET") {
       return new Response(buildPrivacyPage(), {

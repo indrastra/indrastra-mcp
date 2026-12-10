@@ -29,7 +29,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 34px;color:var(--muted);f
 </head>
 <body>
 <div class="shell">
-<header>${brandLogoHtml()}<nav><a href="/">Home</a><a href="/service-status">Service status</a></nav></header>
+<header>${brandLogoHtml()}<nav><a href="/">Home</a><a href="/service-status">Service status</a><a href="/trust">Trust center</a></nav></header>
 <main>
 <div class="eyebrow">Legal · Data protection</div>
 <h1>Privacy Policy</h1>
@@ -92,7 +92,7 @@ Privacy enquiries: <a href="mailto:support@indrastra.com">support@indrastra.com<
 Website: <a href="https://indrastra.com/">https://indrastra.com/</a></p>
 </article>
 </main>
-<footer><span>© IndraStra Global Publishing Solutions Inc. · IndraStra MCP</span><span><a href="/">MCP home</a> · <a href="/service-status">Service status</a></span></footer>
+<footer><span>© IndraStra Global Publishing Solutions Inc. · IndraStra MCP</span><span><a href="/">MCP home</a> · <a href="/service-status">Service status</a> · <a href="/trust">Trust center</a></span></footer>
 </div>
 </body>
 </html>`;

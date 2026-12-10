@@ -119,7 +119,7 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shel
 <div class="shell">
   <nav class="topbar" aria-label="Main navigation">
     <div class="brand-lockup">${brandLogoHtml()}<span class="brand-tagline">Knowledge access layer</span></div>
-    <div class="nav"><a href="#capabilities">Capabilities</a><a href="#tools">MCP tools</a><a href="#sources">Sources</a><a href="/service-status">Service status</a><a class="nav-cta" href="/register">Get access</a></div>
+    <div class="nav"><a href="#capabilities">Capabilities</a><a href="#tools">MCP tools</a><a href="#sources">Sources</a><a href="/service-status">Service status</a><a href="/trust">Trust center</a><a class="nav-cta" href="/register">Get access</a></div>
   </nav>
 
   <header class="hero">
@@ -206,7 +206,7 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shel
     <div class="access-actions"><a class="button button-primary" href="/register">Register</a><a class="button button-outline" href="/login">Sign in</a><a class="button button-outline" href="mailto:support@indrastra.com">Contact support</a></div>
   </section>
 
-  <footer class="footer"><div>© IndraStra Global Publishing Solutions Inc. · IndraStra MCP · ${stageLabel}</div><div class="footer-links"><a href="https://www.indrastra.com/">IndraStra Global</a><a href="https://github.com/indrastra/indrastra-mcp">GitHub</a><a href="https://github.com/indrastra/indrastra-mcp/issues">Report an issue</a><a href="/health">Health</a><a href="/privacy">Privacy policy</a></div></footer>
+  <footer class="footer"><div>© IndraStra Global Publishing Solutions Inc. · IndraStra MCP · ${stageLabel}</div><div class="footer-links"><a href="https://www.indrastra.com/">IndraStra Global</a><a href="https://github.com/indrastra/indrastra-mcp">GitHub</a><a href="https://github.com/indrastra/indrastra-mcp/issues">Report an issue</a><a href="/health">Health</a><a href="/privacy">Privacy policy</a><a href="/trust">Trust center</a></div></footer>
 </div>
 <script>
 document.querySelectorAll("[data-copy]").forEach((button) => {
