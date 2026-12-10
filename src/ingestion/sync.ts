@@ -305,6 +305,23 @@ export async function fetchRegistryResponse(urlValue: string, init: RequestInit)
   return response;
 }
 
+const REGISTRY_FETCH_MAX_ATTEMPTS = 4;
+const REGISTRY_RETRYABLE_STATUSES = new Set([408, 409, 425, 429]);
+
+function retryDelayMs(response: Response | null, attempt: number): number {
+  const retryAfter = response?.headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    const dateDelay = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retryAfter) - Date.now();
+    if (Number.isFinite(dateDelay) && dateDelay > 0) return Math.min(dateDelay, 8000);
+  }
+  return Math.min(8000, 500 * (2 ** attempt)) + Math.floor(Math.random() * 250);
+}
+
+function isRetryableRegistryStatus(status: number): boolean {
+  return REGISTRY_RETRYABLE_STATUSES.has(status) || status >= 500;
+}
+
 export async function fetchRegistryFeed(urlValue: string): Promise<string> {
   let requestUrl = validateRegistryEndpoint(urlValue);
   // Blogger's default feed can exceed the Worker response budget. Ask for a
@@ -313,11 +330,31 @@ export async function fetchRegistryFeed(urlValue: string): Promise<string> {
     if (!requestUrl.searchParams.has("max-results")) requestUrl.searchParams.set("max-results", "50");
   }
   for (let attempt = 0; attempt < 6; attempt++) {
-    const response = await fetchRegistryResponse(requestUrl.toString(), {
-      headers: { Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9" },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (!response.ok) throw new Error(`Registry feed HTTP ${response.status}`);
+    let response: Response;
+    try {
+      response = await fetchRegistryResponse(requestUrl.toString(), {
+        headers: {
+          Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9",
+          "User-Agent": "IndraStra-MCP/1.0 (+https://mcp.indrastra.com)",
+        },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+    } catch (error) {
+      if (attempt >= REGISTRY_FETCH_MAX_ATTEMPTS - 1) {
+        throw new Error(`Registry feed request failed after ${REGISTRY_FETCH_MAX_ATTEMPTS} attempts: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs(null, attempt)));
+      continue;
+    }
+    if (!response.ok) {
+      const status = response.status;
+      if (!isRetryableRegistryStatus(status) || attempt >= REGISTRY_FETCH_MAX_ATTEMPTS - 1) {
+        throw new Error(`Registry feed HTTP ${status} from ${requestUrl.hostname} after ${attempt + 1} attempt(s)`);
+      }
+      await response.body?.cancel();
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs(response, attempt)));
+      continue;
+    }
     const contentType = response.headers.get("content-type") ?? "";
     if (!/(xml|rss|atom)/i.test(contentType)) throw new Error("Registry endpoint returned an unexpected content type.");
     const declaredSize = Number(response.headers.get("content-length") ?? "0");
