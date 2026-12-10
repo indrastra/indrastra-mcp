@@ -56,7 +56,7 @@ main{max-width:1080px;margin:28px auto 36px;padding:0 18px}a{color:var(--blue)}$
 .table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f2f6fb}
 footer{border-top:1px solid var(--line);margin-top:28px;padding:16px 0;color:var(--muted)}
 </style></head><body><main>
-<header class="site-header">${brandLogoHtml()}<nav class="site-nav"><a href="/">Home</a><a href="/privacy">Privacy policy</a></nav></header><h1>Service status</h1><p class="muted">Public operational snapshot · Stage: ${stageLabel}</p>
+<header class="site-header">${brandLogoHtml()}<nav class="site-nav"><a href="/">Home</a><a href="/privacy">Privacy policy</a><a href="/trust">Trust center</a></nav></header><h1>Service status</h1><p class="muted">Public operational snapshot · Stage: ${stageLabel}</p>
 <div class="grid">
 <div class="card"><div class="value">${articleCount.toLocaleString()}</div><div class="label">Stored articles and knowledge records</div></div>
 <div class="card"><div class="value">${ftsCount.toLocaleString()}</div><div class="label">Full-text search index records</div></div>
@@ -65,6 +65,6 @@ footer{border-top:1px solid var(--line);margin-top:28px;padding:16px 0;color:var
 </div>
 <section><h2>Ingestion sources</h2><div class="table-wrap"><table><thead><tr><th>Source</th><th>Adapter</th><th>Status</th><th>Refresh interval</th><th>Last successful harvest</th><th>Latest run</th></tr></thead><tbody>${sourceRows || "<tr><td colspan='6'>No source data available.</td></tr>"}</tbody></table></div></section>
 <section><h2>Recent harvest runs</h2><div class="table-wrap"><table><thead><tr><th>Source ID</th><th>Status</th><th>Started</th><th>Seen</th><th>Added</th><th>Updated</th></tr></thead><tbody>${runRows || "<tr><td colspan='6'>No harvest runs recorded.</td></tr>"}</tbody></table></div></section>
-<footer>IndraStra MCP · <a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · <a href="/health">Health endpoint</a> · <a href="https://github.com/indrastra/indrastra-mcp">GitHub repository</a></footer>
+<footer>IndraStra MCP · <a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · <a href="/trust">Trust center</a> · <a href="/health">Health endpoint</a> · <a href="https://github.com/indrastra/indrastra-mcp">GitHub repository</a></footer>
 </main></body></html>`;
 }
