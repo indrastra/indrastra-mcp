@@ -41,7 +41,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:16px 0;color:var
 <body><main>
 <header>${brandLogoHtml()}<nav><a href="/register">Register</a><a href="/login">Sign in</a></nav></header>
 ${body}
-<footer>IndraStra MCP · ${stage} · <a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · <a href="https://www.indrastra.com/">IndraStra Global</a></footer>
+<footer>IndraStra MCP · ${stage} · <a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · <a href="/trust">Trust center</a> · <a href="https://www.indrastra.com/">IndraStra Global</a></footer>
 </main></body></html>`;
 }
 
