@@ -30,7 +30,7 @@ async function readForm(request: Request): Promise<URLSearchParams | null> {
 }
 
 function issuerUrl(request: Request, env: Env): string {
-  return (env.APP_BASE_URL ?? new URL(request.url).origin).replace(/\\/$/, "");
+  return (env.APP_BASE_URL ?? new URL(request.url).origin).replace(/\/$/, "");
 }
 
 function validRedirect(uri: string): boolean {
