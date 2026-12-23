@@ -592,7 +592,20 @@ export async function handlePortalRequest(request: Request, env: Env): Promise<R
     return htmlResponse(verifyPage(env, token));
   }
   if (route === "/api/verify" && request.method === "POST") return handleVerify(request, env);
-  if (route === "/login" && request.method === "GET") return htmlResponse(loginPage(env));
+  if (route === "/login" && request.method === "GET") {
+    const continuation = url.searchParams.get("continue") ?? "";
+    let safeContinuation: string | undefined;
+    if (continuation) {
+      try {
+        const target = new URL(continuation);
+        const expectedOrigin = (env.APP_BASE_URL ?? url.origin).replace(/\\/$/, "");
+        if (target.origin === expectedOrigin && target.pathname === "/authorize") safeContinuation = target.toString();
+      } catch {
+        safeContinuation = undefined;
+      }
+    }
+    return htmlResponse(loginPage(env, undefined, false, safeContinuation));
+  }
   if (route === "/api/login" && request.method === "POST") return handleLoginRequest(request, env);
   if (route === "/login/continue" && request.method === "GET") {
     const token = url.searchParams.get("token") ?? "";
