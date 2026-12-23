@@ -245,8 +245,8 @@ export default {
     if (url.pathname === "/mcp") {
       const hasAuthorization = request.headers.has("Authorization");
       const apiToken = hasAuthorization ? await authenticateApiToken(request, env) : null;
-      if (hasAuthorization && !apiToken) return oauthUnauthorized();
-      if (env.MCP_AUTH_REQUIRED === "true" && !apiToken) return oauthUnauthorized();
+      if (hasAuthorization && !apiToken) return oauthUnauthorized(request, env);
+      if (env.MCP_AUTH_REQUIRED === "true" && !apiToken) return oauthUnauthorized(request, env);
 
       if (apiToken) {
         const limiter = apiToken.tier === "institutional"
