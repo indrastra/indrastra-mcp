@@ -59,10 +59,11 @@ export function registerPage(env: Env, message?: string, isError = false): strin
 </form></section><p class="muted">Already registered? <a href="/login">Sign in</a>.</p>`, env);
 }
 
-export function loginPage(env: Env, message?: string, isError = false): string {
+export function loginPage(env: Env, message?: string, isError = false, continuationUrl?: string): string {
   const notice = message ? `<div class="message ${isError ? "error" : ""}">${escapeHtml(message)}</div>` : "";
+  const continueQuery = continuationUrl ? `&continue=${encodeURIComponent(continuationUrl)}` : "";
   return shell("Sign in", `<h1>Sign in</h1><p class="muted">Use your Google Account to securely access your IndraStra MCP dashboard.</p><section class="card">${notice}
-<a class="button" href="/auth/google/start?intent=login">Continue with Google</a>
+<a class="button" href="/auth/google/start?intent=login${continueQuery}">Continue with Google</a>
 </section><p class="muted">New to IndraStra MCP? <a href="/register">Create an account</a>.</p>`, env);
 }
 

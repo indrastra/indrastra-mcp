@@ -11,14 +11,14 @@ IndraStra MCP is a production Model Context Protocol (MCP) server that gives AI 
 - **Website:** https://mcp.indrastra.com/
 - **MCP endpoint:** https://mcp.indrastra.com/mcp
 - **Transport:** Streamable HTTP
-- **Authentication:** IndraStra API bearer token
+- **Authentication:** OAuth 2.1 authorization-code flow with PKCE for ChatGPT; API bearer tokens remain supported for other clients
 - **Operational status:** https://mcp.indrastra.com/service-status
 - **Account portal:** https://mcp.indrastra.com/register
 - **Sign in:** https://mcp.indrastra.com/login
 - **Dashboard:** https://mcp.indrastra.com/dashboard
 - **Support:** support@indrastra.com
 
-The production endpoint requires bearer-token authentication. OAuth 2.1 interoperability is not currently available. Clients must support remote Streamable HTTP MCP connections and bearer-token authentication.
+The production endpoint requires authentication. ChatGPT connects through the OAuth 2.1 authorization-code flow with PKCE (public client, token endpoint auth method `none`); existing API bearer tokens remain supported for other MCP clients. See [ChatGPT OAuth setup](docs/chatgpt-oauth.md). Clients must support remote Streamable HTTP MCP connections.
 
 ## Capabilities
 

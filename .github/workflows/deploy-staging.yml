@@ -6,7 +6,7 @@ name: Deploy Staging
 on:
   workflow_dispatch:
   push:
-    branches: [feature/multi-source-registry, feature/google-oauth-production]
+    branches: [feature/multi-source-registry, feature/google-oauth-production, feature/chatgpt-oauth-mcp]
     paths:
       - "src/**/*.ts"
       - "!src/**/*.test.ts"

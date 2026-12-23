@@ -5,6 +5,7 @@ import { registerTools } from "./mcp/tools";
 import { getHarvestControlState, harvestRegisteredSources } from "./ingestion/dispatch";
 import { buildLandingPage, type LandingSource } from "./landing";
 import { authenticateApiToken, recordApiTokenUsage } from "./portal/auth";
+import { handleMcpOAuthRequest, oauthUnauthorized } from "./portal/mcp-oauth";
 import { cleanupPortalData, handlePortalRequest } from "./portal/routes";
 import { quotaAlertEmail, sendPortalEmail } from "./portal/email";
 import { buildStatusPage, type StatusRun, type StatusSource } from "./status";
@@ -66,6 +67,9 @@ function unauthorized(): Response {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+
+    const oauthResponse = await handleMcpOAuthRequest(request, env);
+    if (oauthResponse) return oauthResponse;
 
     if (url.pathname === "/brand/logo.png" && request.method === "GET") {
       const binary = Uint8Array.from(atob(BRAND_LOGO_BASE64), (character) => character.charCodeAt(0));
@@ -241,8 +245,8 @@ export default {
     if (url.pathname === "/mcp") {
       const hasAuthorization = request.headers.has("Authorization");
       const apiToken = hasAuthorization ? await authenticateApiToken(request, env) : null;
-      if (hasAuthorization && !apiToken) return unauthorized();
-      if (env.MCP_AUTH_REQUIRED === "true" && !apiToken) return unauthorized();
+      if (hasAuthorization && !apiToken) return oauthUnauthorized(request, env);
+      if (env.MCP_AUTH_REQUIRED === "true" && !apiToken) return oauthUnauthorized(request, env);
 
       if (apiToken) {
         const limiter = apiToken.tier === "institutional"
