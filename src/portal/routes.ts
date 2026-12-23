@@ -598,7 +598,7 @@ export async function handlePortalRequest(request: Request, env: Env): Promise<R
     if (continuation) {
       try {
         const target = new URL(continuation);
-        const expectedOrigin = (env.APP_BASE_URL ?? url.origin).replace(/\\/$/, "");
+        const expectedOrigin = (env.APP_BASE_URL ?? url.origin).replace(/\/$/, "");
         if (target.origin === expectedOrigin && target.pathname === "/authorize") safeContinuation = target.toString();
       } catch {
         safeContinuation = undefined;
