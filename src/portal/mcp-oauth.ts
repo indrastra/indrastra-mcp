@@ -106,7 +106,7 @@ export async function handleMcpOAuthRequest(request: Request, env: Env): Promise
     const callback = new URL(redirectUri);
     callback.searchParams.set("code", rawCode);
     callback.searchParams.set("state", state);
-    callback.searchParams.set("iss", ISSUER);
+    callback.searchParams.set("iss", issuer);
     return Response.redirect(callback.toString(), 302);
   }
 
@@ -178,7 +178,7 @@ export function oauthUnauthorized(request: Request, env: Env): Response {
     {
       status: 401,
       headers: {
-        "WWW-Authenticate": 'Bearer realm="IndraStra MCP", resource_metadata="${issuer}/.well-known/oauth-protected-resource", scope="mcp:tools"',
+        "WWW-Authenticate": `Bearer realm="IndraStra MCP", resource_metadata="${issuer}/.well-known/oauth-protected-resource", scope="mcp:tools"`,
         "Cache-Control": "no-store",
       },
     },
