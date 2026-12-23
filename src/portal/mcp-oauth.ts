@@ -2,8 +2,6 @@ import type { Env } from "../utils/env";
 import { getPortalAccount } from "./auth";
 import { randomToken, sha256 } from "./security";
 
-const ISSUER = "https://mcp.indrastra.com";
-const RESOURCE = "https://mcp.indrastra.com/mcp";
 export const CHATGPT_OAUTH_CLIENT_ID = "indrastra-chatgpt-mcp";
 const CHATGPT_CALLBACK = "https://chatgpt.com/connector/oauth/m-QqPRT2q7iu";
 const CODE_TTL_MS = 5 * 60 * 1000;
@@ -31,12 +29,16 @@ async function readForm(request: Request): Promise<URLSearchParams | null> {
   }
 }
 
+function issuerUrl(request: Request, env: Env): string {
+  return (env.APP_BASE_URL ?? new URL(request.url).origin).replace(/\\/$/, "");
+}
+
 function validRedirect(uri: string): boolean {
   return uri === CHATGPT_CALLBACK;
 }
 
-function loginRedirect(authorizeUrl: URL): Response {
-  const login = new URL("/login", ISSUER);
+function loginRedirect(authorizeUrl: URL, issuer: string): Response {
+  const login = new URL("/login", issuer);
   login.searchParams.set("continue", authorizeUrl.toString());
   return Response.redirect(login.toString(), 302);
 }
@@ -44,12 +46,14 @@ function loginRedirect(authorizeUrl: URL): Response {
 export async function handleMcpOAuthRequest(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   const path = url.pathname;
+  const issuer = issuerUrl(request, env);
+  const resource = `${issuer}/mcp`;
 
   if (path === "/.well-known/oauth-protected-resource") {
     if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
     return json({
-      resource: RESOURCE,
-      authorization_servers: [ISSUER],
+      resource,
+      authorization_servers: [issuer],
       bearer_methods_supported: ["header"],
       scopes_supported: ["mcp:tools"],
     });
@@ -58,9 +62,9 @@ export async function handleMcpOAuthRequest(request: Request, env: Env): Promise
   if (path === "/.well-known/oauth-authorization-server") {
     if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
     return json({
-      issuer: ISSUER,
-      authorization_endpoint: `${ISSUER}/authorize`,
-      token_endpoint: `${ISSUER}/token`,
+      issuer,
+      authorization_endpoint: `${issuer}/authorize`,
+      token_endpoint: `${issuer}/token`,
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code"],
       token_endpoint_auth_methods_supported: ["none"],
@@ -78,15 +82,15 @@ export async function handleMcpOAuthRequest(request: Request, env: Env): Promise
     const challenge = url.searchParams.get("code_challenge") ?? "";
     const challengeMethod = url.searchParams.get("code_challenge_method");
     const state = url.searchParams.get("state") ?? "";
-    const resource = url.searchParams.get("resource") ?? RESOURCE;
+    const requestedResource = url.searchParams.get("resource") ?? resource;
     if (clientId !== CHATGPT_OAUTH_CLIENT_ID || !validRedirect(redirectUri)) return formError("invalid_request", "Unrecognized client or redirect URI.");
     if (responseType !== "code" || challengeMethod !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || !state || state.length > 512) {
       return formError("invalid_request", "Authorization Code with PKCE S256 and state is required.");
     }
-    if (resource !== RESOURCE) return formError("invalid_target", "The requested resource is not supported.");
+    if (requestedResource !== resource) return formError("invalid_target", "The requested resource is not supported.");
 
     const account = await getPortalAccount(request, env);
-    if (!account) return loginRedirect(url);
+    if (!account) return loginRedirect(url, issuer);
 
     const rawCode = randomToken(32);
     const now = new Date();
@@ -96,7 +100,7 @@ export async function handleMcpOAuthRequest(request: Request, env: Env): Promise
        (code_hash, client_id, redirect_uri, account_id, code_challenge, resource, created_at, expires_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
-      await sha256(rawCode), clientId, redirectUri, account.id, challenge, resource, now.toISOString(), expiresAt,
+      await sha256(rawCode), clientId, redirectUri, account.id, challenge, requestedResource, now.toISOString(), expiresAt,
     ).run();
 
     const callback = new URL(redirectUri);
@@ -127,7 +131,7 @@ export async function handleMcpOAuthRequest(request: Request, env: Env): Promise
       code_challenge: string; resource: string; expires_at: string;
     }>();
     if (!code || code.expires_at <= new Date().toISOString() || code.client_id !== clientId ||
-        code.redirect_uri !== redirectUri || code.resource !== RESOURCE) {
+        code.redirect_uri !== redirectUri || code.resource !== resource) {
       return formError("invalid_grant", "Authorization code is expired, invalid, or already used.");
     }
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
@@ -167,13 +171,14 @@ export async function handleMcpOAuthRequest(request: Request, env: Env): Promise
   return null;
 }
 
-export function oauthUnauthorized(): Response {
+export function oauthUnauthorized(request: Request, env: Env): Response {
+  const issuer = issuerUrl(request, env);
   return Response.json(
     { error: "Unauthorized" },
     {
       status: 401,
       headers: {
-        "WWW-Authenticate": 'Bearer realm="IndraStra MCP", resource_metadata="https://mcp.indrastra.com/.well-known/oauth-protected-resource", scope="mcp:tools"',
+        "WWW-Authenticate": 'Bearer realm="IndraStra MCP", resource_metadata="${issuer}/.well-known/oauth-protected-resource", scope="mcp:tools"',
         "Cache-Control": "no-store",
       },
     },
