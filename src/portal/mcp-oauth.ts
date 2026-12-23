@@ -7,7 +7,7 @@ const RESOURCE = "https://mcp.indrastra.com/mcp";
 export const CHATGPT_OAUTH_CLIENT_ID = "indrastra-chatgpt-mcp";
 const CHATGPT_CALLBACK = "https://chatgpt.com/connector/oauth/m-QqPRT2q7iu";
 const CODE_TTL_MS = 5 * 60 * 1000;
-const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
+const ACCESS_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 function json(data: unknown, status = 200): Response {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store", Pragma: "no-cache" } });
@@ -144,10 +144,15 @@ export async function handleMcpOAuthRequest(request: Request, env: Env): Promise
     ).bind(code.code_hash, createdAt).run();
     if ((deleted.meta?.changes ?? 0) !== 1) return formError("invalid_grant", "Authorization code has already been used.");
     try {
-      await env.DB.prepare(
+      const issued = await env.DB.prepare(
         `INSERT INTO api_tokens (id, account_id, name, token_prefix, token_hash, status, created_at, expires_at)
-         VALUES (?, ?, 'ChatGPT MCP connector', ?, ?, 'active', ?, ?)`,
-      ).bind(tokenId, code.account_id, rawToken.slice(0, 16), await sha256(rawToken), createdAt, expiresAt).run();
+         SELECT ?, ?, 'ChatGPT MCP connector', ?, ?, 'active', ?, ?
+         WHERE (SELECT COUNT(*) FROM api_tokens WHERE account_id = ? AND status = 'active' AND expires_at > ?) < 5`,
+      ).bind(tokenId, code.account_id, rawToken.slice(0, 16), await sha256(rawToken), createdAt, expiresAt, code.account_id, createdAt).run();
+      if ((issued.meta?.changes ?? 0) !== 1) return formError("access_denied", "This account has reached its five active-token limit.", 403);
+      await env.DB.prepare(
+        "INSERT INTO account_events (account_id, event_type, metadata_json, created_at) VALUES (?, 'chatgpt_oauth_token_issued', ?, ?)",
+      ).bind(code.account_id, JSON.stringify({ token_id: tokenId, expires_at: expiresAt }), createdAt).run();
     } catch {
       return formError("server_error", "Unable to issue an access token.", 500);
     }
