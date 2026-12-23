@@ -34,6 +34,7 @@ type OAuthTransaction = {
   terms_accepted_at: string | null;
   expires_at: string;
   browser_binding_hash: string;
+  continuation_url: string | null;
 };
 
 let jwksCache: { expiresAt: number; keys: JsonWebKey[] } | null = null;
@@ -175,6 +176,16 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
     let purpose: string | null = null;
     let termsVersion: string | null = null;
     let termsAcceptedAt: string | null = null;
+    let continuationUrl: string | null = null;
+    const continuation = url.searchParams.get("continue") ?? "";
+    if (continuation) {
+      try {
+        const target = new URL(continuation);
+        if (target.origin === baseUrl(request, env) && target.pathname === "/authorize") continuationUrl = target.toString();
+      } catch {
+        continuationUrl = null;
+      }
+    }
     if (request.method === "POST") {
       const contentType = request.headers.get("Content-Type") ?? "";
       if (!contentType.toLowerCase().includes("application/x-www-form-urlencoded") && !contentType.toLowerCase().includes("multipart/form-data")) return page("Unsupported registration form format.", 415);
@@ -218,10 +229,10 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
     const now = new Date();
     await env.DB.prepare(
       `INSERT INTO google_oauth_transactions
-       (state_hash, browser_binding_hash, nonce, code_verifier, intent, full_name, organization, access_purpose, terms_version, terms_accepted_at, created_at, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (state_hash, browser_binding_hash, nonce, code_verifier, intent, full_name, organization, access_purpose, terms_version, terms_accepted_at, continuation_url, created_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
-      await sha256(state), await sha256(browserBinding), nonce, verifier, intent, fullName, organization, purpose, termsVersion, termsAcceptedAt,
+      await sha256(state), await sha256(browserBinding), nonce, verifier, intent, fullName, organization, purpose, termsVersion, termsAcceptedAt, continuationUrl,
       now.toISOString(), new Date(now.getTime() + TRANSACTION_TTL_MS).toISOString(),
     ).run();
 
@@ -250,7 +261,7 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
   const browserBinding = readCookie(request, TRANSACTION_COOKIE);
   if (!browserBinding) return page("This sign-in response must be completed in the browser that started it. Please try again.", 400, true);
   const transaction = await env.DB.prepare(
-    "SELECT nonce, code_verifier, intent, full_name, organization, access_purpose, terms_version, terms_accepted_at, expires_at, browser_binding_hash FROM google_oauth_transactions WHERE state_hash = ? LIMIT 1",
+    "SELECT nonce, code_verifier, intent, full_name, organization, access_purpose, terms_version, terms_accepted_at, expires_at, browser_binding_hash, continuation_url FROM google_oauth_transactions WHERE state_hash = ? LIMIT 1",
   ).bind(await sha256(state)).first<OAuthTransaction>();
   const now = new Date().toISOString();
   if (!transaction || transaction.expires_at <= now) return page("The sign-in session expired. Please start again.", 400, true);
@@ -353,6 +364,16 @@ export async function handleGoogleAuthRequest(request: Request, env: Env): Promi
   }
 
   if (account.status !== "active") return page("This account is not active. Contact IndraStra support.", 403, true);
+  if (transaction.continuation_url) {
+    try {
+      const target = new URL(transaction.continuation_url);
+      if (target.origin === baseUrl(request, env) && target.pathname === "/authorize") {
+        return redirect(target.toString(), await createSession(env, account.id), true);
+      }
+    } catch {
+      // Fall through to the account dashboard if the saved continuation is invalid.
+    }
+  }
   return redirect("/dashboard", await createSession(env, account.id), true);
 }
 
