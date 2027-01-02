@@ -209,13 +209,39 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shel
   <footer class="footer"><div>© IndraStra Global Publishing Solutions Inc. · IndraStra MCP · ${stageLabel}</div><div class="footer-links"><a href="https://www.indrastra.com/">IndraStra Global</a><a href="https://github.com/indrastra/indrastra-mcp">GitHub</a><a href="https://github.com/indrastra/indrastra-mcp/issues">Report an issue</a><a href="/health">Health</a><a href="/privacy">Privacy policy</a><a href="/trust">Trust center</a></div></footer>
 </div>
 <script>
+async function copyText(value) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch {
+      // Continue to the legacy fallback when clipboard permissions are unavailable.
+    }
+  }
+  const field = document.createElement("textarea");
+  field.value = value;
+  field.setAttribute("readonly", "");
+  field.style.position = "fixed";
+  field.style.opacity = "0";
+  document.body.appendChild(field);
+  field.select();
+  field.setSelectionRange(0, field.value.length);
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } finally {
+    field.remove();
+  }
+  return copied;
+}
+
 document.querySelectorAll("[data-copy]").forEach((button) => {
   button.addEventListener("click", async () => {
     const value = button.getAttribute("data-copy") || "";
     try {
-      await navigator.clipboard.writeText(value);
-      button.textContent = "Copied";
-      window.setTimeout(() => { button.textContent = "Copy endpoint"; }, 1600);
+      const copied = await copyText(value);
+      button.textContent = copied ? "Copied" : "Copy unavailable";
+      if (copied) window.setTimeout(() => { button.textContent = "Copy endpoint"; }, 1600);
     } catch {
       button.textContent = "Copy unavailable";
     }
