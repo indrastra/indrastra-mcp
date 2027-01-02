@@ -52,6 +52,14 @@ describe("public landing page", () => {
     expect(html).toContain("Available MCP tools");
   });
 
+  it("provides a fallback when the Clipboard API is unavailable or denied", () => {
+    const html = buildLandingPage("production", sources);
+    expect(html).toContain("async function copyText(value)");
+    expect(html).toContain("navigator.clipboard && window.isSecureContext");
+    expect(html).toContain('document.execCommand("copy")');
+    expect(html).toContain('button.textContent = copied ? "Copied" : "Copy unavailable"');
+  });
+
   it("uses the production custom-domain MCP endpoint on the production landing page", () => {
     const html = buildLandingPage("production", sources);
     expect(html).toContain("https://mcp.indrastra.com/mcp");
